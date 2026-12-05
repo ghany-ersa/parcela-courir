@@ -7,4 +7,5 @@ abstract final class AppConfig {
 
   /// Courier whose packages are listed. Set with --dart-define=COURIER_ID=...
   static const courierId = String.fromEnvironment('COURIER_ID');
+  // list package 
 }
