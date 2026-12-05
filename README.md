@@ -6,6 +6,7 @@ A Flutter app for couriers to see their assigned packages, follow each package's
 
 ## Getting started
 
+
 Requires Flutter 3.47.2 (Dart 3.13.2) or a compatible version.
 
 ```bash
