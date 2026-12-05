@@ -6,10 +6,15 @@ import '../services/package_service.dart';
 
 /// Holds state. Widgets read it and never call services or repositories.
 class PackageProvider extends ChangeNotifier {
-  PackageProvider({required this._service, required this._repository});
+  PackageProvider({
+    required this._service,
+    required this._repository,
+    required this._courierId,
+  });
 
   final PackageService _service;
   final PackageRepository _repository;
+  final String _courierId;
 
   List<Package> _packages = const [];
   bool _isLoading = false;
@@ -30,7 +35,7 @@ class PackageProvider extends ChangeNotifier {
       _packages = await _repository.getAll();
       notifyListeners();
 
-      final fresh = await _service.fetchPackages();
+      final fresh = await _service.fetchPackages(_courierId);
       await _repository.saveAll(fresh);
       _packages = fresh;
     } catch (e) {

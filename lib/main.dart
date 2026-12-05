@@ -4,12 +4,14 @@ import 'config.dart';
 import 'providers/package_provider.dart';
 import 'repositories/package_repository.dart';
 import 'router/app_router.dart';
+import 'services/api_client.dart';
 import 'services/package_service.dart';
 
 void main() {
   final packageProvider = PackageProvider(
-    service: const PackageService(baseUrl: AppConfig.apiBaseUrl),
+    service: PackageService(ApiClient(baseUrl: AppConfig.apiBaseUrl)),
     repository: PackageRepository(),
+    courierId: AppConfig.courierId,
   )..load();
 
   runApp(MainApp(router: AppRouter(packageProvider: packageProvider)));
