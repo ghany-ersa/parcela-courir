@@ -1,0 +1,34 @@
+import 'package:flutter/material.dart';
+
+import '../config.dart';
+import '../providers/package_provider.dart';
+
+/// Displays provider state only.
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key, required this.provider});
+
+  final PackageProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text(AppConfig.appName)),
+      body: ListenableBuilder(
+        listenable: provider,
+        builder: (context, _) {
+          if (provider.packages.isEmpty) {
+            if (provider.isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            return Center(child: Text(provider.error ?? 'No packages'));
+          }
+          return ListView.builder(
+            itemCount: provider.packages.length,
+            itemBuilder: (context, index) =>
+                ListTile(title: Text(provider.packages[index].trackingNo)),
+          );
+        },
+      ),
+    );
+  }
+}

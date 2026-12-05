@@ -1,16 +1,31 @@
 import 'package:flutter/material.dart';
 
+import 'config.dart';
+import 'providers/package_provider.dart';
+import 'repositories/package_repository.dart';
+import 'router/app_router.dart';
+import 'services/package_service.dart';
+
 void main() {
-  runApp(const MainApp());
+  final packageProvider = PackageProvider(
+    service: const PackageService(baseUrl: AppConfig.apiBaseUrl),
+    repository: PackageRepository(),
+  )..load();
+
+  runApp(MainApp(router: AppRouter(packageProvider: packageProvider)));
 }
 
 class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+  const MainApp({super.key, required this.router});
+
+  final AppRouter router;
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(body: Center(child: Text('Hello World!'))),
+    return MaterialApp(
+      title: AppConfig.appName,
+      initialRoute: AppRouter.home,
+      onGenerateRoute: router.onGenerateRoute,
     );
   }
 }
