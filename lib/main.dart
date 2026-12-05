@@ -21,6 +21,7 @@ class MainApp extends StatelessWidget {
   const MainApp({super.key, required this.router});
 
   final AppRouter router;
+  //final package 
 
   @override
   Widget build(BuildContext context) {
