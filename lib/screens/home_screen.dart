@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config.dart';
 import '../providers/package_provider.dart';
+import '../router/app_router.dart';
 
 /// Displays provider state only.
 class HomeScreen extends StatelessWidget {
@@ -23,12 +24,22 @@ class HomeScreen extends StatelessWidget {
             return Center(child: Text(provider.error ?? 'No packages'));
           }
           return ListView.builder(
-            itemCount: provider.packages.length,
-            itemBuilder: (context, index) =>
-                ListTile(title: Text(provider.packages[index].trackingNo)),
+  itemCount: provider.packages.length,
+  itemBuilder: (context, index) {
+    final package = provider.packages[index];
+
+    return ListTile(
+      title: Text(package.trackingNo),
+      subtitle: Text(package.status.label),
+      trailing: TextButton(
+        onPressed: () {
+          Navigator.pushNamed(
+            context,
+            AppRouter.updateStatus(package.id),
           );
         },
+        child: const Text('Ubah status'),
       ),
     );
-  }
-}
+  },
+);

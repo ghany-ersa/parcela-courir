@@ -7,7 +7,7 @@ import '../screens/home_screen.dart';
 // import '../screens/add_event_screen.dart';
 // import '../screens/package_detail_screen.dart';
 // import '../screens/package_timeline_screen.dart';
-// import '../screens/update_status_screen.dart';
+import '../screens/update_status_screen.dart';
 
 class AppRouter {
   const AppRouter({required this.packageProvider});
@@ -27,6 +27,10 @@ class AppRouter {
 
     final Widget? page = switch (segments) {
       [] => HomeScreen(provider: packageProvider),
+      ['packages', final id, 'status'] => UpdateStatusScreen(
+  packageId: id,
+  provider: packageProvider,
+),
       // TODO: aktifkan tiap route setelah screen-nya dibuat. Setiap screen
       // menerima parameter `packageId`.
       // ['packages', final id] => PackageDetailScreen(packageId: id),

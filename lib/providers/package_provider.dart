@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-
+import '../models/package_status.dart';
 import '../models/package.dart';
 import '../repositories/package_repository.dart';
 import '../services/package_service.dart';
@@ -24,9 +24,59 @@ class PackageProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
 
+bool _isSaving = false;
+bool get isSaving => _isSaving;
+
+Package? packageById(String id) {
+  for (final package in _packages) {
+    if (package.id == id) return package;
+  }
+  return null;
+}
+
+Future<Package> updateStatus(String id, PackageStatus status) async {
+  if (_isLoading || _isSaving) {
+    throw StateError('Permintaan lain sedang diproses.');
+  }
+
+  final current = packageById(id);
+  if (current == null) {
+    throw StateError('Paket tidak ditemukan.');
+  }
+  if (current.status == status) return current;
+
+  _isSaving = true;
+  notifyListeners();
+
+  try {
+    final saved = await _service.updateStatus(id, status);
+
+    if (saved.id != id || saved.status != status) {
+      throw const FormatException('Respons pembaruan status tidak sesuai.');
+    }
+
+    _packages = List.unmodifiable([
+      for (final package in _packages)
+        package.id == id ? saved : package,
+    ]);
+
+    try {
+      await _repository.saveAll(_packages);
+    } catch (error) {
+      // Server sudah menyimpan status meski penulisan cache lokal gagal.
+      debugPrint('Gagal memperbarui cache paket: $error');
+    }
+
+    return saved;
+  } finally {
+    _isSaving = false;
+    notifyListeners();
+  }
+}
+
   /// Shows cached packages first, then refreshes them from the API.
   Future<void> load() async {
-    if (_isLoading) return;
+    if (_isLoading || _isSaving) return;
     _isLoading = true;
     _error = null;
     notifyListeners();
