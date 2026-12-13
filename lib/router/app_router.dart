@@ -1,42 +1,57 @@
 import 'package:flutter/material.dart';
 
 import '../providers/package_provider.dart';
+import '../screens/add_event_screen.dart';
 import '../screens/home_screen.dart';
-
-// TODO: aktifkan import setelah screen dibuat.
-// import '../screens/add_event_screen.dart';
-// import '../screens/package_detail_screen.dart';
-// import '../screens/package_timeline_screen.dart';
-// import '../screens/update_status_screen.dart';
+import '../screens/package_timeline_screen.dart';
+import '../services/event_service.dart';
 
 class AppRouter {
-  const AppRouter({required this.packageProvider});
+  const AppRouter({
+    required this.packageProvider,
+    required this.eventService,
+  });
+
+  final PackageProvider packageProvider;
+  final EventService eventService;
 
   static const home = '/';
 
-  static String packageDetail(String id) =>
-      '/packages/${Uri.encodeComponent(id)}';
-  static String packageTimeline(String id) => '${packageDetail(id)}/events';
-  static String addEvent(String id) => '${packageTimeline(id)}/new';
-  static String updateStatus(String id) => '${packageDetail(id)}/status';
+  static String packageTimeline(String packageId) =>
+      '/packages/${Uri.encodeComponent(packageId)}/events';
 
-  final PackageProvider packageProvider;
+  static String addEvent(String packageId) =>
+      '${packageTimeline(packageId)}/new';
 
-  Route<void>? onGenerateRoute(RouteSettings settings) {
+  Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     final segments = Uri.parse(settings.name ?? '').pathSegments;
 
-    final Widget? page = switch (segments) {
-      [] => HomeScreen(provider: packageProvider),
-      // TODO: aktifkan tiap route setelah screen-nya dibuat. Setiap screen
-      // menerima parameter `packageId`.
-      // ['packages', final id] => PackageDetailScreen(packageId: id),
-      // ['packages', final id, 'events'] => PackageTimelineScreen(packageId: id),
-      // ['packages', final id, 'events', 'new'] => AddEventScreen(packageId: id),
-      // ['packages', final id, 'status'] => UpdateStatusScreen(packageId: id),
-      _ => null,
-    };
+    Widget? page;
+
+    if (segments.isEmpty) {
+      page = HomeScreen(provider: packageProvider);
+    } else if (segments.length == 3 &&
+        segments[0] == 'packages' &&
+        segments[2] == 'events') {
+      page = PackageTimelineScreen(
+        packageId: segments[1],
+        eventService: eventService,
+      );
+    } else if (segments.length == 4 &&
+        segments[0] == 'packages' &&
+        segments[2] == 'events' &&
+        segments[3] == 'new') {
+      page = AddEventScreen(
+        packageId: segments[1],
+        eventService: eventService,
+      );
+    }
 
     if (page == null) return null;
-    return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
+
+    return MaterialPageRoute<dynamic>(
+      settings: settings,
+      builder: (_) => page!,
+    );
   }
 }
