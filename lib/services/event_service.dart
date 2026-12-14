@@ -6,17 +6,21 @@ class EventService {
 
   final ApiClient _api;
 
-  /// GET /events?packageId=
+  // GET /events?packageId=<id>
   Future<List<Event>> fetchEvents(String packageId) async {
-    final json = await _api.get(['events'], query: {'packageId': packageId});
-    return (json as List)
+    final response = await _api.get(
+      ['events'],
+      query: {'packageId': packageId},
+    );
+
+    return (response as List)
         .map((item) => Event.fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
-  /// POST /events
+  // POST /events
   Future<Event> addEvent(Event event) async {
-    final json = await _api.post(['events'], event.toJson());
-    return Event.fromJson(json as Map<String, dynamic>);
+    final response = await _api.post(['events'], event.toJson());
+    return Event.fromJson(response as Map<String, dynamic>);
   }
 }
