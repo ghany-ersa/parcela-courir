@@ -145,6 +145,9 @@ Future<(int, Object?)> _route(HttpRequest request, _Store store) async {
     case ('GET', ['packages', final id]):
       return (HttpStatus.ok, _requirePackage(store, id));
 
+    // TODO(status-rules): answer 409 when the new status does not follow the
+    // agreed transitions, and seed db.json with realistic timelines (dipesan,
+    // diambil kurir, sampai di Pos A/B/C, menuju lokasi, diterima).
     case ('PATCH', ['packages', final id]):
       final package = _requirePackage(store, id);
       final input = await _readJson(request);

@@ -95,6 +95,10 @@ class PackageProvider extends ChangeNotifier {
     }
   }
 
+  // TODO(status-rules): reject a status that is not in
+  // current.status.nextStatuses, take an optional note, and after the PATCH
+  // add a timeline event with POST /events (new status, the note or a default
+  // text such as "Paket diambil kurir"). See "To do" in README.md.
   Future<Package> updateStatus(String id, PackageStatus status) async {
     if (_isLoading || _isSaving) {
       throw StateError('Permintaan lain sedang diproses.');

@@ -154,8 +154,35 @@ The two shells add what the screens inside them do not have:
 
 If the API cannot be reached, the saved list stays on screen with a notice showing when it was saved.
 
+## To do: status rules and timeline events
+
+Agreed on 15 Dec 2026, not built yet. Search the code for `TODO(status-rules)`.
+
+**Status** is where the package is now. It can only move forward:
+
+| Current status | Can change to |
+|---|---|
+| `created` | `picked_up` |
+| `picked_up` | `out_for_delivery` |
+| `out_for_delivery` | `delivered` or `failed` |
+| `delivered`, `failed` | Nothing: final |
+
+**Timeline** is the list of events, in order. An event can change the status or only record progress. For example:
+1. Paket dipesan (created)
+2. Diambil kurir (picked_up)
+3. Sampai di Pos A, Pos B, Pos C (picked_up)
+4. Menuju lokasi (out_for_delivery)
+5. Diterima (delivered)
+
+An event's status always equals the package's status at that moment: the courier writes what happened and where, and does not choose a status.
+
+| Owner | What changes |
+|---|---|
+| Tech lead | `PackageStatus.nextStatuses`. `PackageProvider.updateStatus` checks the transition and adds a timeline event after each status change. The placeholder API rejects invalid transitions, and `db.json` gets realistic timelines. |
+| Ridho | The status form offers only `nextStatuses` of the current status, adds a note field, and hides the form for `delivered` and `failed`. |
+| Mesy | The add-event form asks for the event text (required) and location, takes the status from the package instead of a dropdown, and no longer offers `created`. The timeline shows the event text as the title, with the location and time below. |
+
 ## Known limitations
 
-- Status changes and new timeline events are separate calls (`PATCH /packages/:id` and `POST /events`). Changing the status does not add an event yet.
 - On Android, `localhost` points to the device itself. Use `HOST=0.0.0.0` for the placeholder API and your computer's IP address in `API_BASE_URL`.
 - Android blocks plain `http://` addresses unless cleartext traffic is allowed in `AndroidManifest.xml`. The submitted build is web, which is not affected.

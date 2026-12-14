@@ -8,6 +8,14 @@ enum PackageStatus {
 
   const PackageStatus(this.value);
 
+  // TODO(status-rules): add `List<PackageStatus> get nextStatuses` and use it
+  // in the status form, PackageProvider.updateStatus and the placeholder API.
+  // Agreed transitions (see "To do" in README.md):
+  //   created          -> picked_up
+  //   picked_up        -> out_for_delivery
+  //   out_for_delivery -> delivered or failed
+  //   delivered, failed: final, no further change
+
   /// The string used in JSON.
   final String value;
   String get label => switch (this) {
