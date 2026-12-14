@@ -10,6 +10,13 @@ enum PackageStatus {
 
   /// The string used in JSON.
   final String value;
+  String get label => switch (this) {
+  PackageStatus.created => 'Terdaftar',
+  PackageStatus.pickedUp => 'Dijemput',
+  PackageStatus.outForDelivery => 'Dalam pengantaran',
+  PackageStatus.delivered => 'Terkirim',
+  PackageStatus.failed => 'Gagal dikirim',
+};
 
   static PackageStatus fromValue(String value) => values.firstWhere(
     (status) => status.value == value,
