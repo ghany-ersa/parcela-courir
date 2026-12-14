@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../models/event.dart';
 import '../models/package_status.dart';
+import '../router/app_router.dart';
 import '../services/event_service.dart';
 
 class PackageTimelineScreen extends StatefulWidget {
@@ -53,9 +55,8 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
   }
 
   Future<void> _openCreateForm() async {
-    final result = await Navigator.pushNamed(
-      context,
-      '/packages/${Uri.encodeComponent(widget.packageId)}/events/new',
+    final result = await context.push<Event>(
+      AppRouter.addEvent(widget.packageId),
     );
 
     if (result is Event) {

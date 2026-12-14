@@ -15,9 +15,10 @@ void main() {
     provider = PackageProvider(
       service: service,
       repository: FakePackageRepository(),
-      courierId: 'courier-1',
-    );
-    await provider.load();
+    )..selectCourier('courier-1');
+    while (provider.isLoading) {
+      await Future<void>.delayed(Duration.zero);
+    }
   });
 
   /// Opens the screen on top of a home page, as the app does.

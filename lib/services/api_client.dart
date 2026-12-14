@@ -1,25 +1,40 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:http/http.dart' as http;
+
+/// A failed API call.
+///
+/// [message] is written for users and never contains URLs or server output;
+/// [details] holds those for debugging.
 class ApiException implements Exception {
-  const ApiException(this.statusCode, this.message);
+  const ApiException(this.statusCode, this.message, {this.details});
 
+  /// HTTP status code, or 0 when the server could not be reached.
   final int statusCode;
   final String message;
+  final String? details;
+
+  bool get isNotFound => statusCode == 404;
 
   @override
-  String toString() => 'ApiException($statusCode): $message';
+  String toString() => message;
 }
 
-/// Shared JSON over HTTP. Uses dart:io, so it does not run on web.
-class ApiClient {
-  ApiClient({required this.baseUrl, HttpClient? httpClient})
-    : _http = httpClient ?? HttpClient();
+/// A message that is safe to show in the UI for any error.
+String userMessage(Object error) => error is ApiException
+    ? error.message
+    : 'Terjadi kesalahan. Coba lagi.';
 
-  static const _timeout = Duration(seconds: 15);
+/// Shared JSON over HTTP. Built on package:http, so it runs on web and mobile.
+class ApiClient {
+  ApiClient({required this.baseUrl, http.Client? httpClient})
+    : _http = httpClient ?? http.Client();
+
+  static const timeout = Duration(seconds: 15);
 
   final String baseUrl;
-  final HttpClient _http;
+  final http.Client _http;
 
   Future<dynamic> get(List<String> path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
@@ -42,21 +57,55 @@ class ApiClient {
       queryParameters: query,
     );
 
-    Future<dynamic> run() async {
-      final request = await _http.openUrl(method, uri);
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      if (body != null) {
-        request.headers.contentType = ContentType.json;
-        request.add(utf8.encode(jsonEncode(body)));
-      }
-      final response = await request.close();
-      final text = await response.transform(utf8.decoder).join();
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ApiException(response.statusCode, '$method $uri failed: $text');
-      }
-      return jsonDecode(text);
+    final request = http.Request(method, uri)
+      ..headers['Accept'] = 'application/json';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
     }
 
-    return run().timeout(_timeout);
+    final http.Response response;
+    try {
+      response = await _http
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
+    } on TimeoutException {
+      throw ApiException(
+        0,
+        'Server terlalu lama merespons. Coba lagi.',
+        details: '$method $uri timed out',
+      );
+    } on http.ClientException catch (error) {
+      throw ApiException(
+        0,
+        'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+        details: '$method $uri: ${error.message}',
+      );
+    }
+
+    final text = utf8.decode(response.bodyBytes);
+    final status = response.statusCode;
+    if (status < 200 || status >= 300) {
+      throw ApiException(
+        status,
+        switch (status) {
+          404 => 'Data tidak ditemukan.',
+          >= 500 => 'Server sedang bermasalah (kode $status). Coba lagi nanti.',
+          _ => 'Permintaan ditolak server (kode $status).',
+        },
+        details: '$method $uri -> $status: $text',
+      );
+    }
+    if (text.isEmpty) return null;
+    try {
+      return jsonDecode(text);
+    } on FormatException {
+      throw ApiException(
+        status,
+        'Respons server tidak bisa dibaca.',
+        details: '$method $uri returned invalid JSON: $text',
+      );
+    }
   }
 }
