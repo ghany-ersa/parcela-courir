@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/event.dart';
 import '../models/package_status.dart';
+import '../router/app_router.dart';
 import '../services/event_service.dart';
 
 class PackageTimelineScreen extends StatefulWidget {
@@ -46,19 +47,19 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
       setState(() => _events = events);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Gagal mengambil riwayat: $error');
+      setState(() => _error = 'Gagal mengambil timeline: $error');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _openCreateForm() async {
-    final result = await Navigator.pushNamed(
+  Future<void> _openCreateEvent() async {
+    final result = await Navigator.pushNamed<bool>(
       context,
-      '/packages/${Uri.encodeComponent(widget.packageId)}/events/new',
+      AppRouter.addEvent(widget.packageId),
     );
 
-    if (result is Event) {
+    if (result == true) {
       await _loadEvents();
     }
   }
@@ -67,7 +68,7 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Detail Timeline Package'),
+        title: const Text('Timeline Package'),
         actions: [
           IconButton(
             tooltip: 'Muat ulang',
@@ -77,7 +78,7 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCreateForm,
+        onPressed: _openCreateEvent,
         icon: const Icon(Icons.add),
         label: const Text('Tambah timeline'),
       ),
@@ -110,7 +111,9 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
     }
 
     if (_events.isEmpty) {
-      return const Center(child: Text('Belum ada riwayat package.'));
+      return const Center(
+        child: Text('Belum ada riwayat package.'),
+      );
     }
 
     return RefreshIndicator(
@@ -120,56 +123,54 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
         itemCount: _events.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
-          final event = _events[index];
-          final date = MaterialLocalizations.of(context)
-              .formatMediumDate(event.timestamp.toLocal());
-          final time = TimeOfDay.fromDateTime(
-            event.timestamp.toLocal(),
-          ).format(context);
-
-          return Card(
-            child: ListTile(
-              leading: Icon(
-                _statusIcon(event.status),
-                color: _statusColor(event.status),
-              ),
-              title: Text(_statusLabel(event.status)),
-              subtitle: Text(
-                [
-                  if (event.note?.trim().isNotEmpty == true)
-                    event.note!.trim(),
-                  '$date · $time',
-                ].join('\n'),
-              ),
-              isThreeLine: event.note?.trim().isNotEmpty == true,
-            ),
-          );
+          return _TimelineEventTile(event: _events[index]);
         },
       ),
     );
   }
-
-  String _statusLabel(PackageStatus status) => switch (status) {
-        PackageStatus.created => 'Created',
-        PackageStatus.pickedUp => 'Picked up',
-        PackageStatus.outForDelivery => 'Out for delivery',
-        PackageStatus.delivered => 'Delivered',
-        PackageStatus.failed => 'Failed',
-      };
-
-  IconData _statusIcon(PackageStatus status) => switch (status) {
-        PackageStatus.created => Icons.inventory_2_outlined,
-        PackageStatus.pickedUp => Icons.shopping_bag_outlined,
-        PackageStatus.outForDelivery => Icons.local_shipping_outlined,
-        PackageStatus.delivered => Icons.check_circle_outline,
-        PackageStatus.failed => Icons.error_outline,
-      };
-
-  Color _statusColor(PackageStatus status) => switch (status) {
-        PackageStatus.created => Colors.blueGrey,
-        PackageStatus.pickedUp => Colors.blue,
-        PackageStatus.outForDelivery => Colors.orange,
-        PackageStatus.delivered => Colors.green,
-        PackageStatus.failed => Colors.red,
-      };
 }
+
+class _TimelineEventTile extends StatelessWidget {
+  const _TimelineEventTile({required this.event});
+
+  final Event event;
+
+  @override
+  Widget build(BuildContext context) {
+    final localTimestamp = event.timestamp.toLocal();
+    final date = MaterialLocalizations.of(context)
+        .formatMediumDate(localTimestamp);
+    final time = TimeOfDay.fromDateTime(localTimestamp).format(context);
+
+    final hasLocation = event.location?.trim().isNotEmpty == true;
+    final eventText = event.note?.trim();
+
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.radio_button_checked),
+        title: Text(
+          eventText?.isNotEmpty == true
+              ? eventText!
+              : _statusLabel(event.status),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hasLocation) Text(event.location!.trim()),
+            const SizedBox(height: 4),
+            Text('$date · $time'),
+          ],
+        ),
+        isThreeLine: hasLocation,
+      ),
+    );
+  }
+}
+
+String _statusLabel(PackageStatus status) => switch (status) {
+      PackageStatus.created => 'Package dibuat',
+      PackageStatus.pickedUp => 'Package diambil kurir',
+      PackageStatus.outForDelivery => 'Dalam pengantaran',
+      PackageStatus.delivered => 'Package diterima',
+      PackageStatus.failed => 'Pengantaran gagal',
+    };

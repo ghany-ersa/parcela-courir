@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../models/event.dart';
-import '../models/package_status.dart';
+import '../models/package.dart';
 import '../services/event_service.dart';
 
 class AddEventScreen extends StatefulWidget {
   const AddEventScreen({
     super.key,
-    required this.packageId,
+    required this.package,
     required this.eventService,
   });
 
-  final String packageId;
+  final Package package;
   final EventService eventService;
 
   @override
@@ -20,38 +20,41 @@ class AddEventScreen extends StatefulWidget {
 
 class _AddEventScreenState extends State<AddEventScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _noteController = TextEditingController();
+  final _eventTextController = TextEditingController();
+  final _locationController = TextEditingController();
 
-  PackageStatus _status = PackageStatus.created;
   bool _isSaving = false;
 
   @override
   void dispose() {
-    _noteController.dispose();
+    _eventTextController.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveEvent() async {
+  Future<void> _save() async {
     if (_isSaving || !_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
 
     final now = DateTime.now().toUtc();
-    final note = _noteController.text.trim();
+    final eventText = _eventTextController.text.trim();
+    final location = _locationController.text.trim();
 
     final event = Event(
-      id: 'evt-${now.microsecondsSinceEpoch}',
-      packageId: widget.packageId,
-      status: _status,
-      note: note.isEmpty ? null : note,
+      id: 'event-${now.microsecondsSinceEpoch}',
+      packageId: widget.package.id,
+      status: widget.package.status,
+      note: eventText,
+      location: location.isEmpty ? null : location,
       timestamp: now,
     );
 
     try {
-      final savedEvent = await widget.eventService.addEvent(event);
+      await widget.eventService.addEvent(event);
 
       if (!mounted) return;
-      Navigator.of(context).pop(savedEvent);
+      Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
 
@@ -72,50 +75,48 @@ class _AddEventScreenState extends State<AddEventScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            DropdownButtonFormField<PackageStatus>(
-              initialValue: _status,
+            InputDecorator(
               decoration: const InputDecoration(
                 labelText: 'Status package',
                 border: OutlineInputBorder(),
               ),
-              items: PackageStatus.values.map((status) {
-                return DropdownMenuItem(
-                  value: status,
-                  child: Text(status.value),
-                );
-              }).toList(),
-              onChanged: _isSaving
-                  ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _status = value);
-                      }
-                    },
+              child: Text(widget.package.status.value),
             ),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _noteController,
+              controller: _eventTextController,
               enabled: !_isSaving,
               decoration: const InputDecoration(
-                labelText: 'Catatan (opsional)',
-                hintText: 'Tuliskan informasi pengiriman',
+                labelText: 'Teks event',
+                hintText: 'Contoh: Paket diterima di gudang',
                 border: OutlineInputBorder(),
+                alignLabelWithHint: true,
               ),
               minLines: 3,
               maxLines: 5,
-              maxLength: 300,
+              maxLength: 500,
               textCapitalization: TextCapitalization.sentences,
               validator: (value) {
-                if (_status == PackageStatus.failed &&
-                    (value == null || value.trim().isEmpty)) {
-                  return 'Catatan wajib diisi jika pengiriman gagal.';
+                if (value == null || value.trim().isEmpty) {
+                  return 'Teks event wajib diisi.';
                 }
                 return null;
               },
             ),
             const SizedBox(height: 16),
+            TextFormField(
+              controller: _locationController,
+              enabled: !_isSaving,
+              decoration: const InputDecoration(
+                labelText: 'Lokasi (opsional)',
+                hintText: 'Contoh: Gudang Jakarta Selatan',
+                border: OutlineInputBorder(),
+              ),
+              textCapitalization: TextCapitalization.words,
+            ),
+            const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _isSaving ? null : _saveEvent,
+              onPressed: _isSaving ? null : _save,
               icon: _isSaving
                   ? const SizedBox(
                       width: 18,
@@ -123,7 +124,9 @@ class _AddEventScreenState extends State<AddEventScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save_outlined),
-              label: Text(_isSaving ? 'Menyimpan...' : 'Simpan timeline'),
+              label: Text(
+                _isSaving ? 'Menyimpan...' : 'Simpan timeline',
+              ),
             ),
           ],
         ),

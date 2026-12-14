@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/package.dart';
 import '../providers/package_provider.dart';
 import '../screens/add_event_screen.dart';
 import '../screens/home_screen.dart';
@@ -17,15 +18,17 @@ class AppRouter {
 
   static const home = '/';
 
-  static String packageTimeline(String packageId) =>
-      '/packages/${Uri.encodeComponent(packageId)}/events';
+  static String packageDetail(String id) =>
+      '/packages/${Uri.encodeComponent(id)}';
 
-  static String addEvent(String packageId) =>
-      '${packageTimeline(packageId)}/new';
+  static String packageTimeline(String id) =>
+      '${packageDetail(id)}/events';
+
+  static String addEvent(String id) =>
+      '${packageTimeline(id)}/new';
 
   Route<dynamic>? onGenerateRoute(RouteSettings settings) {
     final segments = Uri.parse(settings.name ?? '').pathSegments;
-
     Widget? page;
 
     if (segments.isEmpty) {
@@ -41,10 +44,14 @@ class AppRouter {
         segments[0] == 'packages' &&
         segments[2] == 'events' &&
         segments[3] == 'new') {
-      page = AddEventScreen(
-        packageId: segments[1],
-        eventService: eventService,
-      );
+      final package = _findPackage(segments[1]);
+
+      if (package != null) {
+        page = AddEventScreen(
+          package: package,
+          eventService: eventService,
+        );
+      }
     }
 
     if (page == null) return null;
@@ -53,5 +60,12 @@ class AppRouter {
       settings: settings,
       builder: (_) => page!,
     );
+  }
+
+  Package? _findPackage(String id) {
+    for (final package in packageProvider.packages) {
+      if (package.id == id) return package;
+    }
+    return null;
   }
 }
