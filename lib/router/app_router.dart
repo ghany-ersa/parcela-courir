@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/package.dart';
 import '../providers/package_provider.dart';
@@ -6,6 +6,10 @@ import '../screens/add_event_screen.dart';
 import '../screens/home_screen.dart';
 import '../screens/package_timeline_screen.dart';
 import '../services/event_service.dart';
+
+// TODO: aktifkan import setelah screen dibuat.
+// import '../screens/package_detail_screen.dart
+import '../screens/update_status_screen.dart';
 
 class AppRouter {
   const AppRouter({
@@ -53,6 +57,20 @@ class AppRouter {
         );
       }
     }
+    final Widget? page = switch (segments) {
+      [] => HomeScreen(provider: packageProvider),
+      ['packages', final id, 'status'] => UpdateStatusScreen(
+  packageId: id,
+  provider: packageProvider,
+),
+      // TODO: aktifkan tiap route setelah screen-nya dibuat. Setiap screen
+      // menerima parameter `packageId`.
+      // ['packages', final id] => PackageDetailScreen(packageId: id),
+      // ['packages', final id, 'events'] => PackageTimelineScreen(packageId: id),
+      // ['packages', final id, 'events', 'new'] => AddEventScreen(packageId: id),
+      // ['packages', final id, 'status'] => UpdateStatusScreen(packageId: id),
+      _ => null,
+    };
 
     if (page == null) return null;
 

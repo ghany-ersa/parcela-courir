@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
 import '../providers/package_provider.dart';
@@ -53,7 +53,28 @@ class HomeScreen extends StatelessWidget {
                 );
               },
             ),
+          return ListView.builder(
+  itemCount: provider.packages.length,
+  itemBuilder: (context, index) {
+    final package = provider.packages[index];
+
+    return ListTile(
+      title: Text(package.trackingNo),
+      subtitle: Text(package.status.label),
+      trailing: TextButton(
+        onPressed: () {
+          Navigator.pushNamed(
+            context,
+            AppRouter.updateStatus(package.id),
           );
+        },
+        child: const Text('Ubah status'),
+      ),
+    );
+  }
+}
+  },
+);
         },
       ),
     );
