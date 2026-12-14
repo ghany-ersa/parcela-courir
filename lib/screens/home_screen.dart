@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../config.dart';
 import '../providers/package_provider.dart';
@@ -75,3 +75,8 @@ class HomeScreen extends StatelessWidget {
 }
   },
 );
+        },
+      ),
+    );
+  }
+}
