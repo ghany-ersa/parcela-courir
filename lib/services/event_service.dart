@@ -6,7 +6,6 @@ class EventService {
 
   final ApiClient _api;
 
-  // GET /events?packageId=<id>
   Future<List<Event>> fetchEvents(String packageId) async {
     final response = await _api.get(
       ['events'],
@@ -18,7 +17,6 @@ class EventService {
         .toList();
   }
 
-  // POST /events
   Future<Event> addEvent(Event event) async {
     final response = await _api.post(['events'], event.toJson());
     return Event.fromJson(response as Map<String, dynamic>);

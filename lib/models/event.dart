@@ -22,8 +22,6 @@ class Event {
   final String id;
   final String packageId;
   final PackageStatus status;
-
-  /// Teks event disimpan pada field API `note`.
   final String? note;
   final String? location;
   final DateTime timestamp;

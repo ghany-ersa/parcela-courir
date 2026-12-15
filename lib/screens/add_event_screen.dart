@@ -38,14 +38,13 @@ class _AddEventScreenState extends State<AddEventScreen> {
     setState(() => _isSaving = true);
 
     final now = DateTime.now().toUtc();
-    final eventText = _eventTextController.text.trim();
     final location = _locationController.text.trim();
 
     final event = Event(
       id: 'event-${now.microsecondsSinceEpoch}',
       packageId: widget.package.id,
       status: widget.package.status,
-      note: eventText,
+      note: _eventTextController.text.trim(),
       location: location.isEmpty ? null : location,
       timestamp: now,
     );
