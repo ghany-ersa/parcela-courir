@@ -1,45 +1,109 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hive_ce_flutter/hive_flutter.dart';
+import 'package:provider/provider.dart';
 
 import 'config.dart';
+import 'providers/courier_provider.dart';
 import 'providers/package_provider.dart';
+import 'repositories/courier_repository.dart';
 import 'repositories/package_repository.dart';
 import 'router/app_router.dart';
 import 'services/api_client.dart';
+import 'services/courier_service.dart';
 import 'services/event_service.dart';
 import 'services/package_service.dart';
 
-void main() {
-  final apiClient = ApiClient(baseUrl: AppConfig.apiBaseUrl);
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Hive.initFlutter();
+  final packageBox = await Hive.openBox<String>(PackageRepository.boxName);
+  final courierBox = await Hive.openBox<String>(CourierRepository.boxName);
 
-  final packageProvider = PackageProvider(
-    service: PackageService(apiClient),
-    repository: PackageRepository(),
-    courierId: AppConfig.courierId,
-  )..load();
-
-  final eventService = EventService(apiClient);
-
+  final api = ApiClient(baseUrl: AppConfig.apiBaseUrl);
   runApp(
     MainApp(
-      router: AppRouter(
-        packageProvider: packageProvider,
-        eventService: eventService,
-      ),
+      packageService: PackageService(api),
+      eventService: EventService(api),
+      courierService: CourierService(api),
+      packageRepository: PackageRepository(packageBox),
+      courierRepository: CourierRepository(courierBox),
     ),
   );
 }
 
-class MainApp extends StatelessWidget {
-  const MainApp({super.key, required this.router});
+/// Creates the providers and the router. Tests pass fake services and
+/// repositories here.
+class MainApp extends StatefulWidget {
+  const MainApp({
+    super.key,
+    required this.packageService,
+    required this.eventService,
+    required this.courierService,
+    required this.packageRepository,
+    required this.courierRepository,
+    this.initialLocation = AppRouter.home,
+  });
 
-  final AppRouter router;
+  final PackageService packageService;
+  final EventService eventService;
+  final CourierService courierService;
+  final PackageRepository packageRepository;
+  final CourierRepository courierRepository;
+  final String initialLocation;
+
+  @override
+  State<MainApp> createState() => _MainAppState();
+}
+
+class _MainAppState extends State<MainApp> {
+  late final CourierProvider _couriers;
+  late final PackageProvider _packages;
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    _couriers = CourierProvider(
+      service: widget.courierService,
+      repository: widget.courierRepository,
+    );
+    _packages = PackageProvider(
+      service: widget.packageService,
+      repository: widget.packageRepository,
+    );
+    // The package list always follows the courier picked in the dropdown.
+    _couriers.addListener(_followCourier);
+    _router = AppRouter.create(initialLocation: widget.initialLocation);
+    _couriers.load();
+  }
+
+  void _followCourier() => _packages.selectCourier(_couriers.selectedId);
+
+  @override
+  void dispose() {
+    _couriers.removeListener(_followCourier);
+    _couriers.dispose();
+    _packages.dispose();
+    _router.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConfig.appName,
-      initialRoute: AppRouter.home,
-      onGenerateRoute: router.onGenerateRoute,
+    return MultiProvider(
+      providers: [
+        Provider<PackageService>.value(value: widget.packageService),
+        Provider<EventService>.value(value: widget.eventService),
+        ChangeNotifierProvider<CourierProvider>.value(value: _couriers),
+        ChangeNotifierProvider<PackageProvider>.value(value: _packages),
+      ],
+      child: MaterialApp.router(
+        title: AppConfig.appName,
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(colorSchemeSeed: const Color(0xFF087E65)),
+        routerConfig: _router,
+      ),
     );
   }
 }

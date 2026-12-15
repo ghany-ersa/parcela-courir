@@ -1,9 +1,10 @@
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../models/package.dart';
 import '../models/package_status.dart';
-import 'package_detail_screen.dart' show PackageDetailScreen;
+import '../router/app_router.dart';
 
 // Application colors.
 const _navy = Color(0xFF142F3B);
@@ -204,13 +205,7 @@ class _PackageListScreenState
 
   // Open the existing package detail screen.
   void _openPackage(Package package) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PackageDetailScreen(
-          package: package,
-        ),
-      ),
-    );
+    context.push(AppRouter.packageDetail(package.id));
   }
 
   void _clearFilters() {

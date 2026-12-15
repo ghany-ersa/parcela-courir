@@ -1,13 +1,58 @@
+import 'dart:convert';
+
+import 'package:hive_ce/hive_ce.dart';
+
 import '../models/package.dart';
 
-/// The only layer that talks to Hive.
+/// Packages as they were last loaded from the API.
+class CachedPackages {
+  const CachedPackages({required this.packages, required this.savedAt});
+
+  final List<Package> packages;
+  final DateTime savedAt;
+}
+
+/// The only layer that talks to Hive for packages.
+///
+/// Keeps the last list loaded for each courier, so it survives an app restart
+/// and can be shown when the API cannot be reached.
 class PackageRepository {
-  // TODO: replace this in-memory list with a Hive box.
-  List<Package> _cache = const [];
+  PackageRepository(this._box);
 
-  Future<List<Package>> getAll() async => _cache;
+  static const boxName = 'package_cache';
 
-  Future<void> saveAll(List<Package> packages) async {
-    _cache = List.unmodifiable(packages);
+  final Box<String> _box;
+
+  Future<CachedPackages?> load(String courierId) async {
+    final raw = _box.get(courierId);
+    if (raw == null) return null;
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return CachedPackages(
+        packages: [
+          for (final item in json['packages'] as List)
+            Package.fromJson(item as Map<String, dynamic>),
+        ],
+        savedAt: DateTime.parse(json['savedAt'] as String),
+      );
+    } on FormatException {
+      return null; // Unreadable cache: behave as if there is none.
+    } on TypeError {
+      return null;
+    }
+  }
+
+  Future<void> save(
+    String courierId,
+    List<Package> packages, {
+    DateTime? savedAt,
+  }) {
+    return _box.put(
+      courierId,
+      jsonEncode({
+        'savedAt': (savedAt ?? DateTime.now()).toUtc().toIso8601String(),
+        'packages': [for (final package in packages) package.toJson()],
+      }),
+    );
   }
 }

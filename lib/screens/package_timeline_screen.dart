@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../models/event.dart';
 import '../models/package_status.dart';
@@ -20,7 +21,8 @@ class PackageTimelineScreen extends StatefulWidget {
       _PackageTimelineScreenState();
 }
 
-class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
+class _PackageTimelineScreenState
+    extends State<PackageTimelineScreen> {
   List<Event> _events = [];
   bool _isLoading = true;
   String? _error;
@@ -46,15 +48,14 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
       setState(() => _events = events);
     } catch (error) {
       if (!mounted) return;
-      setState(() => _error = 'Gagal mengambil timeline: $error');
+      setState(() => _error = 'Gagal mengambil riwayat: $error');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _openCreateEvent() async {
-    final result = await Navigator.pushNamed<bool>(
-      context,
+  Future<void> _openCreateForm() async {
+    final result = await context.push<bool>(
       AppRouter.addEvent(widget.packageId),
     );
 
@@ -65,7 +66,7 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Timeline Package'),
+        title: const Text('Detail Timeline Package'),
         actions: [
           IconButton(
             tooltip: 'Muat ulang',
@@ -75,7 +76,7 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCreateEvent,
+        onPressed: _openCreateForm,
         icon: const Icon(Icons.add),
         label: const Text('Tambah timeline'),
       ),
@@ -90,22 +91,27 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
 
     if (_error != null && _events.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!, textAlign: TextAlign.center),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: _loadEvents,
-              child: const Text('Coba lagi'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _loadEvents,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     if (_events.isEmpty) {
-      return const Center(child: Text('Belum ada riwayat package.'));
+      return const Center(
+        child: Text('Belum ada riwayat package.'),
+      );
     }
 
     return RefreshIndicator(
@@ -114,44 +120,37 @@ class _PackageTimelineScreenState extends State<PackageTimelineScreen> {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         itemCount: _events.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, index) =>
-            _TimelineEventTile(event: _events[index]),
-      ),
-    );
-  }
-}
+        itemBuilder: (context, index) {
+          final event = _events[index];
+          final localTime = event.timestamp.toLocal();
+          final date = MaterialLocalizations.of(context)
+              .formatMediumDate(localTime);
+          final time =
+              TimeOfDay.fromDateTime(localTime).format(context);
+          final eventText = event.note?.trim();
+          final hasLocation =
+              event.location?.trim().isNotEmpty == true;
 
-class _TimelineEventTile extends StatelessWidget {
-  const _TimelineEventTile({required this.event});
-
-  final Event event;
-
-  @override
-  Widget build(BuildContext context) {
-    final localTime = event.timestamp.toLocal();
-    final date =
-        MaterialLocalizations.of(context).formatMediumDate(localTime);
-    final time = TimeOfDay.fromDateTime(localTime).format(context);
-    final eventText = event.note?.trim();
-    final hasLocation = event.location?.trim().isNotEmpty == true;
-
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.radio_button_checked),
-        title: Text(
-          eventText?.isNotEmpty == true
-              ? eventText!
-              : _statusLabel(event.status),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (hasLocation) Text(event.location!.trim()),
-            const SizedBox(height: 4),
-            Text('$date · $time'),
-          ],
-        ),
-        isThreeLine: hasLocation,
+          return Card(
+            child: ListTile(
+              leading: Icon(_statusIcon(event.status)),
+              title: Text(
+                eventText?.isNotEmpty == true
+                    ? eventText!
+                    : _statusLabel(event.status),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasLocation) Text(event.location!.trim()),
+                  const SizedBox(height: 4),
+                  Text('$date · $time'),
+                ],
+              ),
+              isThreeLine: hasLocation,
+            ),
+          );
+        },
       ),
     );
   }
@@ -163,4 +162,13 @@ String _statusLabel(PackageStatus status) => switch (status) {
       PackageStatus.outForDelivery => 'Dalam pengantaran',
       PackageStatus.delivered => 'Package diterima',
       PackageStatus.failed => 'Pengantaran gagal',
+    };
+
+IconData _statusIcon(PackageStatus status) => switch (status) {
+      PackageStatus.created => Icons.inventory_2_outlined,
+      PackageStatus.pickedUp => Icons.shopping_bag_outlined,
+      PackageStatus.outForDelivery =>
+        Icons.local_shipping_outlined,
+      PackageStatus.delivered => Icons.check_circle_outline,
+      PackageStatus.failed => Icons.error_outline,
     };

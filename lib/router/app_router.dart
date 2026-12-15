@@ -1,21 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../models/package.dart';
 import '../providers/package_provider.dart';
 import '../screens/add_event_screen.dart';
-import '../screens/home_screen.dart';
+import '../screens/home_shell.dart';
+import '../screens/not_found_screen.dart';
+import '../screens/package_detail_shell.dart';
 import '../screens/package_timeline_screen.dart';
+import '../screens/update_status_screen.dart';
 import '../services/event_service.dart';
 
-class AppRouter {
-  const AppRouter({
-    required this.packageProvider,
-    required this.eventService,
-  });
-
-  final PackageProvider packageProvider;
-  final EventService eventService;
-
+abstract final class AppRouter {
   static const home = '/';
 
   static String packageDetail(String id) =>
@@ -27,45 +22,68 @@ class AppRouter {
   static String addEvent(String id) =>
       '${packageTimeline(id)}/new';
 
-  Route<dynamic>? onGenerateRoute(RouteSettings settings) {
-    final segments = Uri.parse(settings.name ?? '').pathSegments;
-    Widget? page;
+  static String updateStatus(String id) =>
+      '${packageDetail(id)}/status';
 
-    if (segments.isEmpty) {
-      page = HomeScreen(provider: packageProvider);
-    } else if (segments.length == 3 &&
-        segments[0] == 'packages' &&
-        segments[2] == 'events') {
-      page = PackageTimelineScreen(
-        packageId: segments[1],
-        eventService: eventService,
-      );
-    } else if (segments.length == 4 &&
-        segments[0] == 'packages' &&
-        segments[2] == 'events' &&
-        segments[3] == 'new') {
-      final package = _findPackage(segments[1]);
+  static GoRouter create({String initialLocation = home}) {
+    return GoRouter(
+      initialLocation: initialLocation,
+      errorBuilder: (context, state) =>
+          NotFoundScreen(location: state.uri.toString()),
+      routes: [
+        GoRoute(
+          path: home,
+          builder: (context, state) => const HomeShell(),
+          routes: [
+            GoRoute(
+              path: 'packages/:id',
+              builder: (context, state) =>
+                  PackageDetailShell(
+                    packageId: state.pathParameters['id']!,
+                  ),
+              routes: [
+                GoRoute(
+                  path: 'events',
+                  builder: (context, state) =>
+                      PackageTimelineScreen(
+                        packageId: state.pathParameters['id']!,
+                        eventService: context.read<EventService>(),
+                      ),
+                  routes: [
+                    GoRoute(
+                      path: 'new',
+                      builder: (context, state) {
+                        final id = state.pathParameters['id']!;
+                        final package =
+                            context.read<PackageProvider>().packageById(id);
 
-      if (package != null) {
-        page = AddEventScreen(
-          package: package,
-          eventService: eventService,
-        );
-      }
-    }
+                        if (package == null) {
+                          return NotFoundScreen(
+                            location: state.uri.toString(),
+                          );
+                        }
 
-    if (page == null) return null;
-
-    return MaterialPageRoute<dynamic>(
-      settings: settings,
-      builder: (_) => page!,
+                        return AddEventScreen(
+                          package: package,
+                          eventService: context.read<EventService>(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                GoRoute(
+                  path: 'status',
+                  builder: (context, state) =>
+                      UpdateStatusScreen(
+                        packageId: state.pathParameters['id']!,
+                        provider: context.read<PackageProvider>(),
+                      ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
     );
-  }
-
-  Package? _findPackage(String id) {
-    for (final package in packageProvider.packages) {
-      if (package.id == id) return package;
-    }
-    return null;
   }
 }

@@ -1,0 +1,75 @@
+{
+  "couriers": [
+    { "id": "courier-1", "name": "Andi Saputra" },
+    { "id": "courier-2", "name": "Rina Wulandari" },
+    { "id": "courier-3", "name": "Fajar Nugroho" }
+  ],
+  "packages": [
+    {
+      "id": "pkg-1001",
+      "trackingNo": "PCL-24001",
+      "recipientName": "Aditya Pratama",
+      "address": "Jl. Soekarno Hatta No. 9, Lowokwaru, Malang",
+      "courierId": "courier-1",
+      "status": "out_for_delivery",
+      "estimatedDelivery": "2026-12-15T09:00:00.000Z"
+    },
+    {
+      "id": "pkg-1002",
+      "trackingNo": "PCL-24002",
+      "recipientName": "Siti Aminah",
+      "address": "Jl. Ijen No. 25, Klojen, Malang",
+      "courierId": "courier-1",
+      "status": "picked_up",
+      "estimatedDelivery": "2026-12-15T13:00:00.000Z"
+    },
+    {
+      "id": "pkg-1003",
+      "trackingNo": "PCL-24003",
+      "recipientName": "Bagus Prasetyo",
+      "address": "Jl. Veteran No. 12, Ketawanggede, Malang",
+      "courierId": "courier-1",
+      "status": "created",
+      "estimatedDelivery": "2026-12-16T10:00:00.000Z"
+    },
+    {
+      "id": "pkg-1004",
+      "trackingNo": "PCL-24004",
+      "recipientName": "Dewi Lestari",
+      "address": "Jl. Kawi No. 3, Bareng, Malang",
+      "courierId": "courier-1",
+      "status": "delivered",
+      "estimatedDelivery": "2026-12-14T08:00:00.000Z"
+    },
+    {
+      "id": "pkg-2001",
+      "trackingNo": "PCL-24101",
+      "recipientName": "Hendra Gunawan",
+      "address": "Jl. Raya Tlogomas No. 40, Lowokwaru, Malang",
+      "courierId": "courier-2",
+      "status": "failed",
+      "estimatedDelivery": "2026-12-14T15:00:00.000Z"
+    },
+    {
+      "id": "pkg-2002",
+      "trackingNo": "PCL-24102",
+      "recipientName": "Maya Sari",
+      "address": "Jl. Dinoyo No. 77, Lowokwaru, Malang",
+      "courierId": "courier-2",
+      "status": "out_for_delivery",
+      "estimatedDelivery": "2026-12-15T11:00:00.000Z"
+    }
+  ],
+  "events": [
+    { "id": "evt-1", "packageId": "pkg-1001", "status": "created", "note": "Paket diterima di gudang", "timestamp": "2026-12-13T02:00:00.000Z", "lat": -7.9505, "long": 112.6146, "location": "Gudang Malang" },
+    { "id": "evt-2", "packageId": "pkg-1001", "status": "picked_up", "note": null, "timestamp": "2026-12-14T01:30:00.000Z", "lat": -7.9505, "long": 112.6146, "location": "Gudang Malang" },
+    { "id": "evt-3", "packageId": "pkg-1001", "status": "out_for_delivery", "note": "Dalam perjalanan ke penerima", "timestamp": "2026-12-14T03:15:00.000Z", "lat": null, "long": null, "location": null },
+    { "id": "evt-4", "packageId": "pkg-1002", "status": "created", "note": null, "timestamp": "2026-12-13T05:00:00.000Z", "lat": null, "long": null, "location": "Gudang Malang" },
+    { "id": "evt-5", "packageId": "pkg-1002", "status": "picked_up", "note": null, "timestamp": "2026-12-14T02:00:00.000Z", "lat": null, "long": null, "location": "Gudang Malang" },
+    { "id": "evt-6", "packageId": "pkg-1003", "status": "created", "note": null, "timestamp": "2026-12-14T06:00:00.000Z", "lat": null, "long": null, "location": "Gudang Malang" },
+    { "id": "evt-7", "packageId": "pkg-1004", "status": "created", "note": null, "timestamp": "2026-12-12T02:00:00.000Z", "lat": null, "long": null, "location": "Gudang Malang" },
+    { "id": "evt-8", "packageId": "pkg-1004", "status": "delivered", "note": "Diterima oleh penerima", "timestamp": "2026-12-14T01:00:00.000Z", "lat": -7.9666, "long": 112.6201, "location": "Jl. Kawi No. 3" },
+    { "id": "evt-9", "packageId": "pkg-2001", "status": "out_for_delivery", "note": null, "timestamp": "2026-12-14T04:00:00.000Z", "lat": null, "long": null, "location": null },
+    { "id": "evt-10", "packageId": "pkg-2001", "status": "failed", "note": "Penerima tidak di rumah", "timestamp": "2026-12-14T07:30:00.000Z", "lat": -7.9285, "long": 112.6001, "location": "Jl. Raya Tlogomas No. 40" }
+  ]
+}
