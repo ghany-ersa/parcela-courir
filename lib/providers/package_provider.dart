@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/event.dart';
 import '../models/package.dart';
@@ -103,7 +104,8 @@ class PackageProvider extends ChangeNotifier {
   }
 
   /// Changes the status with PATCH /packages/:id, then records it on the
-  /// timeline with POST /events, using [note] or the status's default text.
+  /// timeline with POST /events, using [note] or the status's default text,
+  /// and the [location] name and map [position] where it happened.
   ///
   /// Only the next statuses of the current one are allowed. Throws if either
   /// call fails; when only the timeline call fails, [packages] already shows
@@ -112,6 +114,8 @@ class PackageProvider extends ChangeNotifier {
     String id,
     PackageStatus status, {
     String? note,
+    String? location,
+    LatLng? position,
   }) async {
     if (_isLoading || _isSaving) {
       throw StateError('Permintaan lain sedang diproses.');
@@ -145,6 +149,7 @@ class PackageProvider extends ChangeNotifier {
       await _saveCache();
 
       final text = note?.trim();
+      final place = location?.trim();
       final now = DateTime.now().toUtc();
       await _events.addEvent(
         Event(
@@ -152,6 +157,9 @@ class PackageProvider extends ChangeNotifier {
           packageId: id,
           status: status,
           note: text == null || text.isEmpty ? status.defaultEventNote : text,
+          location: place == null || place.isEmpty ? null : place,
+          lat: position?.latitude,
+          long: position?.longitude,
           timestamp: now,
         ),
       );

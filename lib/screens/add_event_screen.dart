@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/package.dart';
 import '../providers/event_provider.dart';
+import 'widgets/event_suggestion_chips.dart';
+import 'widgets/maps/location_picker.dart';
 
 class AddEventScreen extends StatefulWidget {
   const AddEventScreen({
@@ -21,10 +24,36 @@ class _AddEventScreenState extends State<AddEventScreen> {
   final _formKey = GlobalKey<FormState>();
   final _eventTextController = TextEditingController();
   final _locationController = TextEditingController();
+  final _eventTextFocus = FocusNode();
+  LatLng? _point;
+  bool _pointIsCurrentLocation = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: the provider must not notify during build.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _locateOnOpen());
+  }
+
+  /// Starts the map at the courier's current position. Fails quietly: the
+  /// courier can still tap the map or press "Gunakan lokasi saya".
+  Future<void> _locateOnOpen() async {
+    try {
+      final point = await widget.provider.locate();
+      if (!mounted || _point != null) return; // Keep a point already marked.
+      setState(() {
+        _point = point;
+        _pointIsCurrentLocation = true;
+      });
+    } catch (error) {
+      debugPrint('Current location not available: $error');
+    }
+  }
 
   @override
   void dispose() {
     _eventTextController.dispose();
+    _eventTextFocus.dispose();
     _locationController.dispose();
     super.dispose();
   }
@@ -39,6 +68,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
         widget.package,
         note: _eventTextController.text,
         location: _locationController.text,
+        position: _point,
       );
 
       if (!mounted) return;
@@ -48,6 +78,32 @@ class _AddEventScreenState extends State<AddEventScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal menyimpan timeline: $error')),
+      );
+    }
+  }
+
+  /// Fills the event text from a suggestion. A started text keeps the cursor
+  /// at its end so the courier can finish it.
+  void _useSuggestion(String text, bool needsMore) {
+    _eventTextController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    if (needsMore) _eventTextFocus.requestFocus();
+  }
+
+  Future<void> _useMyLocation() async {
+    try {
+      final point = await widget.provider.locate();
+      if (!mounted) return;
+      setState(() {
+        _point = point;
+        _pointIsCurrentLocation = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error')),
       );
     }
   }
@@ -78,11 +134,13 @@ class _AddEventScreenState extends State<AddEventScreen> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _eventTextController,
+              focusNode: _eventTextFocus,
               enabled: !isSaving,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Teks event',
-                hintText: 'Contoh: Paket diterima di gudang',
-                border: OutlineInputBorder(),
+                hintText:
+                    'Contoh: ${widget.package.status.eventSuggestions.first}',
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
               minLines: 3,
@@ -96,6 +154,11 @@ class _AddEventScreenState extends State<AddEventScreen> {
                 return null;
               },
             ),
+            EventSuggestionChips(
+              status: widget.package.status,
+              enabled: !isSaving,
+              onSelected: _useSuggestion,
+            ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _locationController,
@@ -106,6 +169,18 @@ class _AddEventScreenState extends State<AddEventScreen> {
                 border: OutlineInputBorder(),
               ),
               textCapitalization: TextCapitalization.words,
+            ),
+            const SizedBox(height: 16),
+            LocationPicker(
+              value: _point,
+              enabled: !isSaving,
+              isLocating: widget.provider.isLocating,
+              isCurrentLocation: _pointIsCurrentLocation,
+              onChanged: (point) => setState(() {
+                _point = point;
+                _pointIsCurrentLocation = false;
+              }),
+              onUseMyLocation: _useMyLocation,
             ),
             const SizedBox(height: 16),
             FilledButton.icon(

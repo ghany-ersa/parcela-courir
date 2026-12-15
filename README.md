@@ -68,6 +68,8 @@ Versions are pinned exactly. **Do not upgrade packages.**
 | `provider` | 6.1.5+1 | App state |
 | `hive_ce`, `hive_ce_flutter` | 2.24.0, 2.3.4 | Local storage |
 | `http` | 1.7.0 | REST calls, on web and mobile |
+| `flutter_map`, `latlong2` | 8.4.0, 0.10.1 | OpenStreetMap maps |
+| `geolocator` | 14.2.0 | "Gunakan lokasi saya" (GPS or the browser's location) |
 
 Import Material with `package:flutter/material.dart` only. Do not mix it with `package:material_ui`: the two libraries cannot see each other, and screens using the other one crash. This is also why `go_router` stays on 17.5.0: version 18 uses `material_ui`.
 
@@ -98,11 +100,11 @@ test/                Unit, contract and widget tests
 
 **Package:** `id`, `trackingNo`, `recipientName`, `address`, `courierId`, `status`, `estimatedDelivery`
 
-**Event:** `id`, `packageId`, `status`, `note`, `location`, `timestamp`
+**Event:** `id`, `packageId`, `status`, `note`, `location`, `lat`, `long`, `timestamp`
 
 **Status values** (as sent in JSON): `created`, `picked_up`, `out_for_delivery`, `delivered`, `failed`
 
-`courierId`, `estimatedDelivery`, `note` and `location` are optional. Dates use ISO 8601.
+`courierId`, `estimatedDelivery`, `note`, `location`, `lat` and `long` are optional. `lat` and `long` are numbers. Dates use ISO 8601.
 
 ## API
 
@@ -120,7 +122,7 @@ Responses are plain JSON with no wrapper object. An unknown id returns 404.
 
 Checked against the shared server on 16 Dec 2026:
 - `PATCH /packages/:id` returns the updated package.
-- `POST /events` returns the saved event, keeps the event id the app sends, and stores `location`.
+- `POST /events` returns the saved event, keeps the event id the app sends, and stores `location`, `lat` and `long`.
 - The server does not add a timeline event by itself when a status changes, so the app's own event is not a duplicate.
 
 ## Page routes
@@ -141,6 +143,17 @@ The two shells add what the screens inside them do not have:
 - the courier dropdown
 - the offline notice
 - the Timeline and Ubah status buttons on the detail page
+
+## Maps
+
+Timeline events can carry a map point (`lat`, `long`) next to the location name.
+
+- **Adding an event:** the form opens with the pin on the courier's current position, since events are usually added on the spot. Tap the map to move the pin, press **Hapus titik** to remove it, or **Gunakan lokasi saya** to fetch the position again. If location access is refused, the map opens on Malang without a pin and without an error message. The point is optional, and the location name is still typed.
+- **Timeline:** when events have points, a map above the list shows them as numbered pins joined in time order. Tapping an event with a point centres the map on it.
+
+Maps use OpenStreetMap through `flutter_map`: no API key or billing account. The usage policy requires the "© OpenStreetMap contributors" credit, which every map shows; do not remove it. In tests, `MapTiles.testTileProvider` replaces the network tiles with blank ones.
+
+The browser only shares the location on `https` or `localhost` and asks the user first. Android and iOS permissions are already set in `AndroidManifest.xml` and `Info.plist`.
 
 ## Offline cache
 
@@ -170,7 +183,9 @@ The status form offers only these choices. `PackageProvider.updateStatus` reject
 
 An event's status is always the package's status at that moment. The courier writes what happened and where, and does not choose a status.
 
-Every status change adds an event by itself, with the courier's note or a default text such as "Paket diambil kurir". These are two calls: `PATCH /packages/:id`, then `POST /events`. If only the second fails, the status is saved and the form says so.
+To save typing, both forms offer ready-made texts (`PackageStatus.eventSuggestions`) as chips under the text field: the add-event form for the package's current status, and the status form for the new status picked, such as failure reasons for `failed`. In the status form, an empty note still becomes the status's default text, and the field says which. A full text, such as "Paket diambil kurir", fills the field in one tap. A text ending in "…", such as "Sampai di Pos …", fills the start and leaves the cursor at the end for the courier to finish. The courier can still edit any text.
+
+Every status change adds an event by itself, with the courier's note or a default text such as "Paket diambil kurir", and the place it happened: the status form has the same location field and map as the add-event form, starting at the courier's current position. These are two calls: `PATCH /packages/:id`, then `POST /events`. If only the second fails, the status is saved and the form says so.
 
 ## Known limitations
 

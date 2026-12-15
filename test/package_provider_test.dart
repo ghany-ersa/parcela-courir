@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:parcela_courir/models/package_status.dart';
 import 'package:parcela_courir/providers/package_provider.dart';
 
@@ -103,6 +104,28 @@ void main() {
       expect(event.status, PackageStatus.outForDelivery);
       expect(event.note, 'Menuju lokasi');
       expect(provider.isSaving, isFalse);
+    });
+
+    test('records where the status changed', () async {
+      await provider.updateStatus(
+        'a1',
+        PackageStatus.outForDelivery,
+        location: '  Gudang Malang ',
+        position: const LatLng(-7.9826, 112.6308),
+      );
+
+      final event = events.events.single;
+      expect(event.location, 'Gudang Malang');
+      expect(event.lat, -7.9826);
+      expect(event.long, 112.6308);
+    });
+
+    test('leaves the place empty when none is given', () async {
+      await provider.updateStatus('a1', PackageStatus.outForDelivery);
+
+      final event = events.events.single;
+      expect(event.location, isNull);
+      expect(event.hasPosition, isFalse);
     });
 
     test('uses the default text when there is no note', () async {

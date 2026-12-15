@@ -12,6 +12,7 @@ import 'repositories/package_repository.dart';
 import 'router/app_router.dart';
 import 'services/api_client.dart';
 import 'services/event_service.dart';
+import 'services/location_service.dart';
 import 'services/package_service.dart';
 
 Future<void> main() async {
@@ -40,6 +41,7 @@ class MainApp extends StatefulWidget {
     required this.eventService,
     required this.packageRepository,
     required this.courierRepository,
+    this.locationService = const LocationService(),
     this.courierIds = AppConfig.courierIds,
     this.initialLocation = AppRouter.home,
   });
@@ -49,6 +51,7 @@ class MainApp extends StatefulWidget {
   final List<String> courierIds;
   final PackageRepository packageRepository;
   final CourierRepository courierRepository;
+  final LocationService locationService;
   final String initialLocation;
 
   @override
@@ -68,7 +71,10 @@ class _MainAppState extends State<MainApp> {
       courierIds: widget.courierIds,
       repository: widget.courierRepository,
     );
-    _events = EventProvider(service: widget.eventService);
+    _events = EventProvider(
+      service: widget.eventService,
+      location: widget.locationService,
+    );
     _packages = PackageProvider(
       service: widget.packageService,
       events: widget.eventService,

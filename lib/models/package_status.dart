@@ -32,6 +32,40 @@ enum PackageStatus {
     PackageStatus.failed => 'Pengiriman gagal',
   };
 
+  /// Ready-made event texts for a package in this status, so the courier
+  /// types less. A text ending in "…" is a start: the courier finishes it,
+  /// e.g. "Sampai di Pos …" -> "Sampai di Pos A".
+  List<String> get eventSuggestions => switch (this) {
+    PackageStatus.created => const [
+      'Paket diterima di gudang',
+      'Paket menunggu dijemput kurir',
+      'Paket dikemas ulang',
+    ],
+    PackageStatus.pickedUp => const [
+      'Paket diambil kurir',
+      'Sampai di Pos …',
+      'Berangkat dari Pos …',
+      'Paket transit di gudang',
+    ],
+    PackageStatus.outForDelivery => const [
+      'Menuju alamat penerima',
+      'Kurir sudah dekat lokasi',
+      'Menghubungi penerima',
+      'Penerima tidak bisa dihubungi',
+    ],
+    PackageStatus.delivered => const [
+      'Diterima langsung oleh penerima',
+      'Dititipkan ke …',
+      'Bukti serah terima sudah difoto',
+    ],
+    PackageStatus.failed => const [
+      'Penerima tidak di rumah',
+      'Alamat tidak ditemukan',
+      'Paket ditolak penerima',
+      'Paket dikembalikan ke gudang',
+    ],
+  };
+
   /// The string used in JSON.
   final String value;
   String get label => switch (this) {

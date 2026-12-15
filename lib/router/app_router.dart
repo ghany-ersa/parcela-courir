@@ -71,6 +71,7 @@ abstract final class AppRouter {
                       UpdateStatusScreen(
                         packageId: state.pathParameters['id']!,
                         provider: context.read<PackageProvider>(),
+                        events: context.read<EventProvider>(),
                       ),
                 ),
               ],

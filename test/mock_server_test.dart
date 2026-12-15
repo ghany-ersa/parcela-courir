@@ -87,6 +87,8 @@ void main() {
         status: PackageStatus.pickedUp,
         note: 'Sampai di Pos B',
         location: 'Pos Lowokwaru',
+        lat: -7.9437,
+        long: 112.6143,
         timestamp: DateTime.utc(2026, 12, 15, 8),
       ),
     );
@@ -95,5 +97,12 @@ void main() {
     expect(after.length, before.length + 1);
     expect(after.last.note, 'Sampai di Pos B');
     expect(after.last.location, 'Pos Lowokwaru');
+    expect(after.last.lat, -7.9437);
+    expect(after.last.long, 112.6143);
+  });
+
+  test('GET /events includes map coordinates', () async {
+    final timeline = await events.fetchEvents('2');
+    expect(timeline.every((e) => e.hasPosition), isTrue);
   });
 }

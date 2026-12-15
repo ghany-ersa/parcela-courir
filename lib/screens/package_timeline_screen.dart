@@ -5,6 +5,7 @@ import '../models/event.dart';
 import '../models/package_status.dart';
 import '../router/app_router.dart';
 import '../services/event_service.dart';
+import 'widgets/maps/timeline_map.dart';
 
 class PackageTimelineScreen extends StatefulWidget {
   const PackageTimelineScreen({
@@ -26,6 +27,7 @@ class _PackageTimelineScreenState
   List<Event> _events = [];
   bool _isLoading = true;
   String? _error;
+  String? _selectedEventId;
 
   @override
   void initState() {
@@ -114,7 +116,7 @@ class _PackageTimelineScreenState
       );
     }
 
-    return RefreshIndicator(
+    final list = RefreshIndicator(
       onRefresh: _loadEvents,
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -132,7 +134,16 @@ class _PackageTimelineScreenState
               event.location?.trim().isNotEmpty == true;
 
           return Card(
+            color: event.id == _selectedEventId
+                ? Theme.of(context).colorScheme.secondaryContainer
+                : null,
             child: ListTile(
+              onTap: event.hasPosition
+                  ? () => setState(() => _selectedEventId = event.id)
+                  : null,
+              trailing: event.hasPosition
+                  ? const Icon(Icons.place_outlined, semanticLabel: 'Ada di peta')
+                  : null,
               leading: Icon(_statusIcon(event.status)),
               title: Text(
                 eventText?.isNotEmpty == true
@@ -152,6 +163,18 @@ class _PackageTimelineScreenState
           );
         },
       ),
+    );
+
+    if (!_events.any((event) => event.hasPosition)) return list;
+    return Column(
+      children: [
+        TimelineMap(
+          events: _events,
+          selectedId: _selectedEventId,
+          onSelect: (event) => setState(() => _selectedEventId = event.id),
+        ),
+        Expanded(child: list),
+      ],
     );
   }
 }

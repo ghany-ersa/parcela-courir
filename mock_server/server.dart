@@ -199,6 +199,11 @@ Future<(int, Object?)> _route(HttpRequest request, _Store store) async {
           (timestamp is! String || DateTime.tryParse(timestamp) == null)) {
         throw const _HttpError(400, 'timestamp must be an ISO 8601 date');
       }
+      for (final key in ['lat', 'long']) {
+        if (input[key] != null && input[key] is! num) {
+          throw _HttpError(400, '$key must be a number');
+        }
+      }
       final id = input['id'];
       final event = {
         'id': id is String && !store.events.any((e) => e['id'] == id)
@@ -209,6 +214,8 @@ Future<(int, Object?)> _route(HttpRequest request, _Store store) async {
         'note': input['note'],
         'timestamp': timestamp ?? DateTime.now().toUtc().toIso8601String(),
         'location': input['location'],
+        'lat': input['lat'],
+        'long': input['long'],
       };
       store.events.add(event);
       return (HttpStatus.created, event);

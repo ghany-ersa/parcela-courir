@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../models/package_status.dart';
+import '../providers/event_provider.dart';
 import '../providers/package_provider.dart';
+import 'widgets/event_suggestion_chips.dart';
+import 'widgets/maps/location_picker.dart';
 
 const _green = Color(0xFF133E35);
 
@@ -10,10 +14,14 @@ class UpdateStatusScreen extends StatelessWidget {
     super.key,
     required this.packageId,
     required this.provider,
+    required this.events,
   });
 
   final String packageId;
   final PackageProvider provider;
+
+  /// Finds the courier's position for the timeline event.
+  final EventProvider events;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +76,7 @@ class UpdateStatusScreen extends StatelessWidget {
                                   key: ValueKey((package.id, package.status)),
                                   packageId: package.id,
                                   provider: provider,
+                                  events: events,
                                   options: options,
                                 ),
                             ],
@@ -102,11 +111,13 @@ class _StatusForm extends StatefulWidget {
     super.key,
     required this.packageId,
     required this.provider,
+    required this.events,
     required this.options,
   });
 
   final String packageId;
   final PackageProvider provider;
+  final EventProvider events;
   final List<PackageStatus> options;
 
   @override
@@ -116,7 +127,55 @@ class _StatusForm extends StatefulWidget {
 class _StatusFormState extends State<_StatusForm> {
   PackageStatus? _selected;
   String _note = '';
+  final _noteController = TextEditingController();
+  final _noteFocus = FocusNode();
+  String _location = '';
+  LatLng? _point;
+  bool _pointIsCurrentLocation = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // Status changes happen on the spot: start the map at the courier's
+    // position. After the first frame, so the provider never notifies during
+    // build; fails quietly.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _locate(quiet: true));
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    _noteFocus.dispose();
+    super.dispose();
+  }
+
+  /// Fills the note from a suggestion for the new status. A started text
+  /// keeps the cursor at its end so the courier can finish it.
+  void _useSuggestion(String text, bool needsMore) {
+    _noteController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _note = text;
+    if (needsMore) _noteFocus.requestFocus();
+  }
+
+  Future<void> _locate({bool quiet = false}) async {
+    try {
+      final point = await widget.events.locate();
+      if (!mounted || (quiet && _point != null)) return;
+      setState(() {
+        _point = point;
+        _pointIsCurrentLocation = true;
+      });
+    } catch (error) {
+      if (!mounted || quiet) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error')),
+      );
+    }
+  }
 
   Future<void> _save() async {
     final status = _selected;
@@ -135,6 +194,8 @@ class _StatusFormState extends State<_StatusForm> {
         widget.packageId,
         status,
         note: note.isEmpty ? null : note,
+        location: _location,
+        position: _point,
       );
       message = 'Status ${saved.trackingNo}: ${saved.status.label}.';
     } catch (_) {
@@ -185,12 +246,52 @@ class _StatusFormState extends State<_StatusForm> {
           enabled: !busy,
           minLines: 2,
           maxLines: 4,
-          decoration: const InputDecoration(
+          controller: _noteController,
+          focusNode: _noteFocus,
+          decoration: InputDecoration(
             labelText: 'Catatan (opsional)',
+            // An empty note becomes the new status's default text.
+            hintText: _selected == null
+                ? null
+                : 'Boleh kosong: "${_selected!.defaultEventNote}"',
             alignLabelWithHint: true,
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
           ),
           onChanged: (value) => _note = value,
+        ),
+        if (_selected case final selected?) ...[
+          const SizedBox(height: 8),
+          EventSuggestionChips(
+            status: selected,
+            enabled: !busy,
+            onSelected: _useSuggestion,
+          ),
+        ],
+        const SizedBox(height: 16),
+        TextField(
+          enabled: !busy,
+          decoration: const InputDecoration(
+            labelText: 'Lokasi (opsional)',
+            hintText: 'Contoh: Gudang Malang',
+            border: OutlineInputBorder(),
+          ),
+          textCapitalization: TextCapitalization.words,
+          onChanged: (value) => _location = value,
+        ),
+        const SizedBox(height: 16),
+        ListenableBuilder(
+          listenable: widget.events,
+          builder: (context, _) => LocationPicker(
+            value: _point,
+            enabled: !busy,
+            isLocating: widget.events.isLocating,
+            isCurrentLocation: _pointIsCurrentLocation,
+            onChanged: (point) => setState(() {
+              _point = point;
+              _pointIsCurrentLocation = false;
+            }),
+            onUseMyLocation: _locate,
+          ),
         ),
         if (_error != null)
           Padding(

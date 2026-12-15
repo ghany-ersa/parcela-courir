@@ -1,3 +1,4 @@
+import 'package:latlong2/latlong.dart';
 import 'package:parcela_courir/models/event.dart';
 import 'package:parcela_courir/models/package.dart';
 import 'package:parcela_courir/models/package_status.dart';
@@ -5,6 +6,7 @@ import 'package:parcela_courir/repositories/courier_repository.dart';
 import 'package:parcela_courir/repositories/package_repository.dart';
 import 'package:parcela_courir/services/api_client.dart';
 import 'package:parcela_courir/services/event_service.dart';
+import 'package:parcela_courir/services/location_service.dart';
 import 'package:parcela_courir/services/package_service.dart';
 
 const offline = ApiException(
@@ -129,4 +131,18 @@ class FakeCourierRepository implements CourierRepository {
 
   @override
   Future<void> saveSelectedId(String? id) async => selectedId = id;
+}
+
+/// Answers like the device's GPS: [position], or [error] when set.
+class FakeLocationService implements LocationService {
+  FakeLocationService({this.position = const LatLng(-7.9750, 112.6249)});
+
+  LatLng position;
+  LocationException? error;
+
+  @override
+  Future<LatLng> currentPosition() async {
+    if (error case final error?) throw error;
+    return position;
+  }
 }
