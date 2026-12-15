@@ -10,16 +10,20 @@ import '../screens/package_timeline_screen.dart';
 import '../screens/update_status_screen.dart';
 import '../services/event_service.dart';
 
-/// Page routes. Build locations with the helpers, e.g.
-/// `context.push(AppRouter.packageDetail(package.id))`.
 abstract final class AppRouter {
   static const home = '/';
 
   static String packageDetail(String id) =>
       '/packages/${Uri.encodeComponent(id)}';
-  static String packageTimeline(String id) => '${packageDetail(id)}/events';
-  static String addEvent(String id) => '${packageTimeline(id)}/new';
-  static String updateStatus(String id) => '${packageDetail(id)}/status';
+
+  static String packageTimeline(String id) =>
+      '${packageDetail(id)}/events';
+
+  static String addEvent(String id) =>
+      '${packageTimeline(id)}/new';
+
+  static String updateStatus(String id) =>
+      '${packageDetail(id)}/status';
 
   static GoRouter create({String initialLocation = home}) {
     return GoRouter(
@@ -34,30 +38,46 @@ abstract final class AppRouter {
             GoRoute(
               path: 'packages/:id',
               builder: (context, state) =>
-                  PackageDetailShell(packageId: state.pathParameters['id']!),
+                  PackageDetailShell(
+                    packageId: state.pathParameters['id']!,
+                  ),
               routes: [
                 GoRoute(
                   path: 'events',
-                  builder: (context, state) => PackageTimelineScreen(
-                    packageId: state.pathParameters['id']!,
-                    eventService: context.read<EventService>(),
-                  ),
-                  routes: [
-                    GoRoute(
-                      path: 'new',
-                      builder: (context, state) => AddEventScreen(
+                  builder: (context, state) =>
+                      PackageTimelineScreen(
                         packageId: state.pathParameters['id']!,
                         eventService: context.read<EventService>(),
                       ),
+                  routes: [
+                    GoRoute(
+                      path: 'new',
+                      builder: (context, state) {
+                        final id = state.pathParameters['id']!;
+                        final package =
+                            context.read<PackageProvider>().packageById(id);
+
+                        if (package == null) {
+                          return NotFoundScreen(
+                            location: state.uri.toString(),
+                          );
+                        }
+
+                        return AddEventScreen(
+                          package: package,
+                          eventService: context.read<EventService>(),
+                        );
+                      },
                     ),
                   ],
                 ),
                 GoRoute(
                   path: 'status',
-                  builder: (context, state) => UpdateStatusScreen(
-                    packageId: state.pathParameters['id']!,
-                    provider: context.read<PackageProvider>(),
-                  ),
+                  builder: (context, state) =>
+                      UpdateStatusScreen(
+                        packageId: state.pathParameters['id']!,
+                        provider: context.read<PackageProvider>(),
+                      ),
                 ),
               ],
             ),
