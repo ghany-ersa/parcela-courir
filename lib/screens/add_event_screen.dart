@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
-import '../models/event.dart';
-import '../models/package_status.dart';
-import '../services/event_service.dart';
+import '../models/package.dart';
+import '../providers/event_provider.dart';
+import 'widgets/event_suggestion_chips.dart';
+import 'widgets/maps/location_picker.dart';
 
 class AddEventScreen extends StatefulWidget {
   const AddEventScreen({
     super.key,
-    required this.packageId,
-    required this.eventService,
+    required this.package,
+    required this.provider,
   });
 
-  final String packageId;
-  final EventService eventService;
+  final Package package;
+  final EventProvider provider;
 
   @override
   State<AddEventScreen> createState() => _AddEventScreenState();
@@ -20,51 +22,101 @@ class AddEventScreen extends StatefulWidget {
 
 class _AddEventScreenState extends State<AddEventScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _noteController = TextEditingController();
+  final _eventTextController = TextEditingController();
+  final _locationController = TextEditingController();
+  final _eventTextFocus = FocusNode();
+  LatLng? _point;
+  bool _pointIsCurrentLocation = false;
 
-  PackageStatus _status = PackageStatus.created;
-  bool _isSaving = false;
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame: the provider must not notify during build.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _locateOnOpen());
+  }
+
+  /// Starts the map at the courier's current position. Fails quietly: the
+  /// courier can still tap the map or press "Gunakan lokasi saya".
+  Future<void> _locateOnOpen() async {
+    try {
+      final point = await widget.provider.locate();
+      if (!mounted || _point != null) return; // Keep a point already marked.
+      setState(() {
+        _point = point;
+        _pointIsCurrentLocation = true;
+      });
+    } catch (error) {
+      debugPrint('Current location not available: $error');
+    }
+  }
 
   @override
   void dispose() {
-    _noteController.dispose();
+    _eventTextController.dispose();
+    _eventTextFocus.dispose();
+    _locationController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveEvent() async {
-    if (_isSaving || !_formKey.currentState!.validate()) return;
-
-    setState(() => _isSaving = true);
-
-    final now = DateTime.now().toUtc();
-    final note = _noteController.text.trim();
-
-    final event = Event(
-      id: 'evt-${now.microsecondsSinceEpoch}',
-      packageId: widget.packageId,
-      status: _status,
-      note: note.isEmpty ? null : note,
-      timestamp: now,
-    );
+  Future<void> _save() async {
+    if (widget.provider.isSaving || !_formKey.currentState!.validate()) {
+      return;
+    }
 
     try {
-      final savedEvent = await widget.eventService.addEvent(event);
+      await widget.provider.addEvent(
+        widget.package,
+        note: _eventTextController.text,
+        location: _locationController.text,
+        position: _point,
+      );
 
       if (!mounted) return;
-      Navigator.of(context).pop(savedEvent);
+      Navigator.pop(context, true);
     } catch (error) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal menyimpan timeline: $error')),
       );
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  /// Fills the event text from a suggestion. A started text keeps the cursor
+  /// at its end so the courier can finish it.
+  void _useSuggestion(String text, bool needsMore) {
+    _eventTextController.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    if (needsMore) _eventTextFocus.requestFocus();
+  }
+
+  Future<void> _useMyLocation() async {
+    try {
+      final point = await widget.provider.locate();
+      if (!mounted) return;
+      setState(() {
+        _point = point;
+        _pointIsCurrentLocation = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error')),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.provider,
+      builder: (context, _) => _buildForm(widget.provider.isSaving),
+    );
+  }
+
+  Widget _buildForm(bool isSaving) {
     return Scaffold(
       appBar: AppBar(title: const Text('Tambah Timeline')),
       body: Form(
@@ -72,58 +124,77 @@ class _AddEventScreenState extends State<AddEventScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            DropdownButtonFormField<PackageStatus>(
-              initialValue: _status,
+            InputDecorator(
               decoration: const InputDecoration(
                 labelText: 'Status package',
                 border: OutlineInputBorder(),
               ),
-              items: PackageStatus.values.map((status) {
-                return DropdownMenuItem(
-                  value: status,
-                  child: Text(status.value),
-                );
-              }).toList(),
-              onChanged: _isSaving
-                  ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _status = value);
-                      }
-                    },
+              child: Text(widget.package.status.label),
             ),
             const SizedBox(height: 16),
             TextFormField(
-              controller: _noteController,
-              enabled: !_isSaving,
-              decoration: const InputDecoration(
-                labelText: 'Catatan (opsional)',
-                hintText: 'Tuliskan informasi pengiriman',
-                border: OutlineInputBorder(),
+              controller: _eventTextController,
+              focusNode: _eventTextFocus,
+              enabled: !isSaving,
+              decoration: InputDecoration(
+                labelText: 'Teks event',
+                hintText:
+                    'Contoh: ${widget.package.status.eventSuggestions.first}',
+                border: const OutlineInputBorder(),
+                alignLabelWithHint: true,
               ),
               minLines: 3,
               maxLines: 5,
-              maxLength: 300,
+              maxLength: 500,
               textCapitalization: TextCapitalization.sentences,
               validator: (value) {
-                if (_status == PackageStatus.failed &&
-                    (value == null || value.trim().isEmpty)) {
-                  return 'Catatan wajib diisi jika pengiriman gagal.';
+                if (value == null || value.trim().isEmpty) {
+                  return 'Teks event wajib diisi.';
                 }
                 return null;
               },
             ),
+            EventSuggestionChips(
+              status: widget.package.status,
+              enabled: !isSaving,
+              onSelected: _useSuggestion,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _locationController,
+              enabled: !isSaving,
+              decoration: const InputDecoration(
+                labelText: 'Lokasi (opsional)',
+                hintText: 'Contoh: Gudang Jakarta Selatan',
+                border: OutlineInputBorder(),
+              ),
+              textCapitalization: TextCapitalization.words,
+            ),
+            const SizedBox(height: 16),
+            LocationPicker(
+              value: _point,
+              enabled: !isSaving,
+              isLocating: widget.provider.isLocating,
+              isCurrentLocation: _pointIsCurrentLocation,
+              onChanged: (point) => setState(() {
+                _point = point;
+                _pointIsCurrentLocation = false;
+              }),
+              onUseMyLocation: _useMyLocation,
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _isSaving ? null : _saveEvent,
-              icon: _isSaving
+              onPressed: isSaving ? null : _save,
+              icon: isSaving
                   ? const SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save_outlined),
-              label: Text(_isSaving ? 'Menyimpan...' : 'Simpan timeline'),
+              label: Text(
+                isSaving ? 'Menyimpan...' : 'Simpan timeline',
+              ),
             ),
           ],
         ),

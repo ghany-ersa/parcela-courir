@@ -1,8 +1,11 @@
 import 'dart:io';
 
+import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:parcela_courir/main.dart';
+import 'package:parcela_courir/screens/widgets/maps/map_tiles.dart';
 
 import 'fakes.dart';
 
@@ -11,29 +14,113 @@ class AppHarness {
   AppHarness({
     FakePackageService? packages,
     FakeEventService? events,
-    FakeCourierService? couriers,
+    FakeLocationService? location,
+    this.courierIds = const ['courier-1', 'courier-2'],
     FakePackageRepository? packageCache,
     FakeCourierRepository? courierSettings,
   }) : packages = packages ?? FakePackageService(),
        events = events ?? FakeEventService(),
-       couriers = couriers ?? FakeCourierService(),
+       location = location ?? FakeLocationService(),
        packageCache = packageCache ?? FakePackageRepository(),
        courierSettings = courierSettings ?? FakeCourierRepository();
 
   final FakePackageService packages;
   final FakeEventService events;
-  final FakeCourierService couriers;
+  final FakeLocationService location;
+  final List<String> courierIds;
   final FakePackageRepository packageCache;
   final FakeCourierRepository courierSettings;
 
-  MainApp app({String initialLocation = '/'}) => MainApp(
-    packageService: packages,
-    eventService: events,
-    courierService: couriers,
-    packageRepository: packageCache,
-    courierRepository: courierSettings,
-    initialLocation: initialLocation,
-  );
+  MainApp app({String initialLocation = '/'}) {
+    // Maps draw blank tiles instead of loading OpenStreetMap.
+    MapTiles.testTileProvider = BlankTileProvider();
+    return MainApp(
+      packageService: packages,
+      eventService: events,
+      courierIds: courierIds,
+      locationService: location,
+      packageRepository: packageCache,
+      courierRepository: courierSettings,
+      initialLocation: initialLocation,
+    );
+  }
+}
+
+/// A transparent 1x1 PNG for every map tile.
+class BlankTileProvider extends TileProvider {
+  static final _png = Uint8List.fromList(const [
+    0x89,
+    0x50,
+    0x4E,
+    0x47,
+    0x0D,
+    0x0A,
+    0x1A,
+    0x0A,
+    0x00,
+    0x00,
+    0x00,
+    0x0D,
+    0x49,
+    0x48,
+    0x44,
+    0x52,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x08,
+    0x06,
+    0x00,
+    0x00,
+    0x00,
+    0x1F,
+    0x15,
+    0xC4,
+    0x89,
+    0x00,
+    0x00,
+    0x00,
+    0x0A,
+    0x49,
+    0x44,
+    0x41,
+    0x54,
+    0x78,
+    0x9C,
+    0x63,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x05,
+    0x00,
+    0x01,
+    0x0D,
+    0x0A,
+    0x2D,
+    0xB4,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x49,
+    0x45,
+    0x4E,
+    0x44,
+    0xAE,
+    0x42,
+    0x60,
+    0x82,
+  ]);
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      MemoryImage(_png);
 }
 
 /// Sets the test window to [width] x [height] logical pixels.

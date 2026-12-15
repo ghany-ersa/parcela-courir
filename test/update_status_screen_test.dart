@@ -9,6 +9,15 @@ import 'helpers/fakes.dart';
 void main() {
   final dropdown = find.byType(DropdownButtonFormField<PackageStatus>);
   final save = find.text('Simpan status');
+  final note = find.widgetWithText(TextField, 'Catatan (opsional)');
+
+  /// Scrolls to the save button first: with the suggestions and the map the
+  /// form is taller than the test window.
+  Future<void> tapSave(WidgetTester tester) async {
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+  }
 
   Future<AppHarness> openScreen(
     WidgetTester tester,
@@ -85,8 +94,8 @@ void main() {
   ) async {
     final app = await openScreen(tester, PackageStatus.pickedUp);
     await choose(tester, PackageStatus.outForDelivery);
-    await tester.enterText(find.byType(TextField), '  Menuju lokasi  ');
-    await tester.tap(save);
+    await tester.enterText(note, '  Menuju lokasi  ');
+    await tapSave(tester);
     await tester.pumpAndSettle();
 
     expect(app.packages.packages.single.status, PackageStatus.outForDelivery);
@@ -107,12 +116,12 @@ void main() {
       width: 360,
     );
     await choose(tester, PackageStatus.delivered);
-    await tester.enterText(find.byType(TextField), 'Diterima Budi');
+    await tester.enterText(note, 'Diterima Budi');
     tester.view.viewInsets = const FakeViewPadding(bottom: 420);
     await tester.pumpAndSettle();
     await tester.ensureVisible(save);
     await tester.pumpAndSettle();
-    await tester.tap(save);
+    await tapSave(tester);
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(app.events.events.single.note, 'Diterima Budi');
@@ -124,8 +133,8 @@ void main() {
   ) async {
     final app = await openScreen(tester, PackageStatus.created);
     await choose(tester, PackageStatus.pickedUp);
-    await tester.enterText(find.byType(TextField), '   ');
-    await tester.tap(save);
+    await tester.enterText(note, '   ');
+    await tapSave(tester);
     await tester.pumpAndSettle();
     expect(app.packages.packages.single.status, PackageStatus.pickedUp);
     expect(app.events.events.single.note?.trim(), isNotEmpty);
@@ -137,16 +146,19 @@ void main() {
     final app = await openScreen(tester, PackageStatus.outForDelivery);
     app.packages.failing = true;
     await choose(tester, PackageStatus.failed);
-    await tester.enterText(find.byType(TextField), 'Penerima tidak di rumah');
-    await tester.tap(save);
+    await tester.enterText(note, 'Penerima tidak di rumah');
+    await tapSave(tester);
     await tester.pumpAndSettle();
     expect(find.textContaining('belum terkonfirmasi'), findsOneWidget);
-    expect(find.text('Penerima tidak di rumah'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextField, 'Penerima tidak di rumah'),
+      findsOneWidget,
+    );
     expect(app.packages.packages.single.status, PackageStatus.outForDelivery);
     expect(app.events.events, isEmpty);
 
     app.packages.failing = false;
-    await tester.tap(save);
+    await tapSave(tester);
     await tester.pumpAndSettle();
     expect(app.events.events.single.status, PackageStatus.failed);
     expect(app.events.events.single.note, 'Penerima tidak di rumah');

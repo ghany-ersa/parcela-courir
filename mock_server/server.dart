@@ -1,5 +1,6 @@
-// Placeholder REST API for development and demos, until the shared server
-// is used. Run it from the project root:
+// Placeholder REST API that mirrors the shared server
+// (https://parcela.mgm-lab.net), for offline development and the tests.
+// Run it from the project root:
 //
 //   dart run mock_server/server.dart
 //
@@ -12,13 +13,18 @@
 import 'dart:convert';
 import 'dart:io';
 
-const statuses = {
-  'created',
-  'picked_up',
-  'out_for_delivery',
-  'delivered',
-  'failed',
-};
+import 'package:parcela_courir/models/package_status.dart';
+
+final statuses = {for (final status in PackageStatus.values) status.value};
+
+const _endpoints = [
+  'GET /packages?courierId=',
+  'GET /packages?trackingNo=',
+  'GET /packages/:id',
+  'GET /events?packageId=',
+  'PATCH /packages/:id',
+  'POST /events',
+];
 
 Future<void> main() async {
   final env = Platform.environment;
@@ -56,11 +62,9 @@ Future<HttpServer> startMockServer({
 
 class _Store {
   _Store(Map<String, dynamic> seed)
-    : couriers = _maps(seed['couriers']),
-      packages = _maps(seed['packages']),
+    : packages = _maps(seed['packages']),
       events = _maps(seed['events']);
 
-  final List<Map<String, dynamic>> couriers;
   final List<Map<String, dynamic>> packages;
   final List<Map<String, dynamic>> events;
   int _nextEventId = 1;
@@ -129,31 +133,41 @@ Future<(int, Object?)> _route(HttpRequest request, _Store store) async {
   final query = request.uri.queryParameters;
 
   switch ((request.method, path)) {
-    case ('GET', ['couriers']):
-      return (HttpStatus.ok, store.couriers);
+    case ('GET', []):
+      return (
+        HttpStatus.ok,
+        {'name': 'Parcela mock API', 'endpoints': _endpoints},
+      );
 
     case ('GET', ['packages']):
       final courierId = query['courierId'];
+      final trackingNo = query['trackingNo'];
       return (
         HttpStatus.ok,
         [
           for (final package in store.packages)
-            if (courierId == null || package['courierId'] == courierId) package,
+            if ((courierId == null || package['courierId'] == courierId) &&
+                (trackingNo == null || package['trackingNo'] == trackingNo))
+              package,
         ],
       );
 
     case ('GET', ['packages', final id]):
       return (HttpStatus.ok, _requirePackage(store, id));
 
-    // TODO(status-rules): answer 409 when the new status does not follow the
-    // agreed transitions, and seed db.json with realistic timelines (dipesan,
-    // diambil kurir, sampai di Pos A/B/C, menuju lokasi, diterima).
     case ('PATCH', ['packages', final id]):
       final package = _requirePackage(store, id);
       final input = await _readJson(request);
       final status = input['status'];
       if (status is! String || !statuses.contains(status)) {
         throw _HttpError(400, 'status must be one of ${statuses.join(', ')}');
+      }
+      final current = PackageStatus.fromValue(package['status'] as String);
+      if (!current.nextStatuses.any((next) => next.value == status)) {
+        throw _HttpError(
+          409,
+          'Cannot change status from ${current.value} to $status',
+        );
       }
       package['status'] = status;
       return (HttpStatus.ok, package);
@@ -185,6 +199,11 @@ Future<(int, Object?)> _route(HttpRequest request, _Store store) async {
           (timestamp is! String || DateTime.tryParse(timestamp) == null)) {
         throw const _HttpError(400, 'timestamp must be an ISO 8601 date');
       }
+      for (final key in ['lat', 'long']) {
+        if (input[key] != null && input[key] is! num) {
+          throw _HttpError(400, '$key must be a number');
+        }
+      }
       final id = input['id'];
       final event = {
         'id': id is String && !store.events.any((e) => e['id'] == id)
@@ -194,9 +213,9 @@ Future<(int, Object?)> _route(HttpRequest request, _Store store) async {
         'status': status,
         'note': input['note'],
         'timestamp': timestamp ?? DateTime.now().toUtc().toIso8601String(),
+        'location': input['location'],
         'lat': input['lat'],
         'long': input['long'],
-        'location': input['location'],
       };
       store.events.add(event);
       return (HttpStatus.created, event);

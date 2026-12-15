@@ -1,12 +1,12 @@
-import 'package:parcela_courir/models/courier.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:parcela_courir/models/event.dart';
 import 'package:parcela_courir/models/package.dart';
 import 'package:parcela_courir/models/package_status.dart';
 import 'package:parcela_courir/repositories/courier_repository.dart';
 import 'package:parcela_courir/repositories/package_repository.dart';
 import 'package:parcela_courir/services/api_client.dart';
-import 'package:parcela_courir/services/courier_service.dart';
 import 'package:parcela_courir/services/event_service.dart';
+import 'package:parcela_courir/services/location_service.dart';
 import 'package:parcela_courir/services/package_service.dart';
 
 const offline = ApiException(
@@ -81,35 +81,23 @@ class FakeEventService implements EventService {
 
   List<Event> events;
 
-  @override
-  Future<List<Event>> fetchEvents(String packageId) async => [
-    for (final e in events)
-      if (e.packageId == packageId) e,
-  ];
-
-  @override
-  Future<Event> addEvent(Event event) async {
-    events.add(event);
-    return event;
-  }
-}
-
-class FakeCourierService implements CourierService {
-  FakeCourierService({List<Courier>? couriers})
-    : couriers =
-          couriers ??
-          const [
-            Courier(id: 'courier-1', name: 'Andi'),
-            Courier(id: 'courier-2', name: 'Rina'),
-          ];
-
-  List<Courier> couriers;
+  /// When true, every call fails like an unreachable server.
   bool failing = false;
 
   @override
-  Future<List<Courier>> fetchCouriers() async {
+  Future<List<Event>> fetchEvents(String packageId) async {
     if (failing) throw offline;
-    return List.of(couriers);
+    return [
+      for (final e in events)
+        if (e.packageId == packageId) e,
+    ];
+  }
+
+  @override
+  Future<Event> addEvent(Event event) async {
+    if (failing) throw offline;
+    events.add(event);
+    return event;
   }
 }
 
@@ -136,18 +124,25 @@ class FakePackageRepository implements PackageRepository {
 class FakeCourierRepository implements CourierRepository {
   FakeCourierRepository({this.selectedId});
 
-  List<Courier> couriers = const [];
   String? selectedId;
-
-  @override
-  Future<List<Courier>> loadCouriers() async => couriers;
-
-  @override
-  Future<void> saveCouriers(List<Courier> value) async => couriers = value;
 
   @override
   Future<String?> loadSelectedId() async => selectedId;
 
   @override
   Future<void> saveSelectedId(String? id) async => selectedId = id;
+}
+
+/// Answers like the device's GPS: [position], or [error] when set.
+class FakeLocationService implements LocationService {
+  FakeLocationService({this.position = const LatLng(-7.9750, 112.6249)});
+
+  LatLng position;
+  LocationException? error;
+
+  @override
+  Future<LatLng> currentPosition() async {
+    if (error case final error?) throw error;
+    return position;
+  }
 }
