@@ -11,25 +11,24 @@ class AppHarness {
   AppHarness({
     FakePackageService? packages,
     FakeEventService? events,
-    FakeCourierService? couriers,
+    this.courierIds = const ['courier-1', 'courier-2'],
     FakePackageRepository? packageCache,
     FakeCourierRepository? courierSettings,
   }) : packages = packages ?? FakePackageService(),
        events = events ?? FakeEventService(),
-       couriers = couriers ?? FakeCourierService(),
        packageCache = packageCache ?? FakePackageRepository(),
        courierSettings = courierSettings ?? FakeCourierRepository();
 
   final FakePackageService packages;
   final FakeEventService events;
-  final FakeCourierService couriers;
+  final List<String> courierIds;
   final FakePackageRepository packageCache;
   final FakeCourierRepository courierSettings;
 
   MainApp app({String initialLocation = '/'}) => MainApp(
     packageService: packages,
     eventService: events,
-    courierService: couriers,
+    courierIds: courierIds,
     packageRepository: packageCache,
     courierRepository: courierSettings,
     initialLocation: initialLocation,

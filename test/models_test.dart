@@ -21,6 +21,31 @@ void main() {
     });
   });
 
+  group('PackageStatus transitions', () {
+    test('only move forward, one step at a time', () {
+      expect(PackageStatus.created.nextStatuses, [PackageStatus.pickedUp]);
+      expect(PackageStatus.pickedUp.nextStatuses, [
+        PackageStatus.outForDelivery,
+      ]);
+      expect(PackageStatus.outForDelivery.nextStatuses, [
+        PackageStatus.delivered,
+        PackageStatus.failed,
+      ]);
+    });
+
+    test('delivered and failed are final', () {
+      expect(PackageStatus.delivered.isFinal, isTrue);
+      expect(PackageStatus.failed.isFinal, isTrue);
+      expect(PackageStatus.outForDelivery.isFinal, isFalse);
+    });
+
+    test('every status has a default timeline text', () {
+      for (final status in PackageStatus.values) {
+        expect(status.defaultEventNote, isNotEmpty);
+      }
+    });
+  });
+
   group('Package', () {
     test('reads and writes the same JSON', () {
       final json = {
@@ -43,21 +68,19 @@ void main() {
   });
 
   group('Event', () {
-    test('accepts whole-number coordinates and missing optional fields', () {
+    test('reads the shared server\'s format, without optional fields', () {
       final event = Event.fromJson({
-        'id': 'evt-1',
-        'packageId': 'pkg-1',
-        'status': 'failed',
-        'timestamp': '2026-12-14T08:00:00Z',
-        'lat': -7,
-        'long': 112,
+        'id': 'e6',
+        'packageId': '2',
+        'status': 'picked_up',
+        'note': 'Paket diambil kurir',
+        'timestamp': '2026-12-04T03:15:00Z',
       });
 
-      expect(event.status, PackageStatus.failed);
-      expect(event.lat, -7.0);
-      expect(event.long, 112.0);
-      expect(event.note, isNull);
+      expect(event.status, PackageStatus.pickedUp);
+      expect(event.note, 'Paket diambil kurir');
       expect(event.location, isNull);
+      expect(event.timestamp, DateTime.utc(2026, 12, 4, 3, 15));
     });
   });
 }

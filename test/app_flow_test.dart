@@ -7,7 +7,35 @@ import 'helpers/app_harness.dart';
 import 'helpers/fakes.dart';
 
 void main() {
-  testWidgets('pick a courier, open a package, its timeline and add an event', (
+  testWidgets('opens on the first courier; switching shows their packages', (
+    tester,
+  ) async {
+    setWindow(tester, 1000, 1600);
+    final harness = AppHarness(
+      packages: FakePackageService(
+        packages: [
+          samplePackage(id: 'a1', courierId: 'courier-1'),
+          samplePackage(id: 'b1', courierId: 'courier-2'),
+        ],
+      ),
+    );
+    await tester.pumpWidget(harness.app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('TRK-a1'), findsOneWidget);
+    expect(harness.courierSettings.selectedId, 'courier-1');
+
+    await tester.tap(find.byKey(const ValueKey('courier-dropdown')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kurir courier-2').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('TRK-b1'), findsOneWidget);
+    expect(find.text('TRK-a1'), findsNothing);
+    expect(harness.courierSettings.selectedId, 'courier-2');
+  });
+
+  testWidgets('detail -> timeline -> add an event with text and location', (
     tester,
   ) async {
     setWindow(tester, 1000, 1600);
@@ -19,7 +47,7 @@ void main() {
             id: 'e1',
             packageId: 'a1',
             status: PackageStatus.pickedUp,
-            note: 'Diambil dari gudang',
+            note: 'Paket diambil kurir',
             timestamp: DateTime.utc(2026, 12, 14, 2),
           ),
         ],
@@ -28,35 +56,53 @@ void main() {
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
 
-    // No courier yet: the app asks for one.
-    expect(find.text('Pilih kurir'), findsWidgets);
-
-    await tester.tap(find.byKey(const ValueKey('courier-dropdown')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Andi · courier-1').last);
-    await tester.pumpAndSettle();
-    expect(harness.courierSettings.selectedId, 'courier-1');
-
-    // Doni's list shows the courier's package; open it.
     await tester.tap(find.text('TRK-a1'));
     await tester.pumpAndSettle();
-    expect(find.text('Budi Santoso'), findsWidgets);
-
-    // Mesy's timeline, then her add-event form.
     await tester.tap(find.text('Timeline'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Diambil dari gudang'), findsOneWidget);
+    expect(find.text('Paket diambil kurir'), findsOneWidget);
 
     await tester.tap(find.text('Tambah timeline'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Menuju alamat');
+    // The event takes the package's status; the courier does not pick one.
+    expect(find.text(PackageStatus.pickedUp.label), findsOneWidget);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Sampai di Pos A');
+    await tester.enterText(fields.at(1), 'Pos Blimbing');
     await tester.tap(find.text('Simpan timeline'));
     await tester.pumpAndSettle();
 
-    // Back on the timeline, which reloaded with the new event.
     expect(find.text('Detail Timeline Package'), findsOneWidget);
-    expect(find.textContaining('Menuju alamat'), findsOneWidget);
-    expect(harness.events.events, hasLength(2));
+    expect(find.text('Sampai di Pos A'), findsOneWidget);
+    expect(find.text('Pos Blimbing'), findsOneWidget);
+    final added = harness.events.events.last;
+    expect(added.status, PackageStatus.pickedUp);
+    expect(added.location, 'Pos Blimbing');
+  });
+
+  testWidgets('a status change shows up on the timeline', (tester) async {
+    setWindow(tester, 1000, 1600);
+    final harness = AppHarness(
+      packages: FakePackageService(packages: [samplePackage(id: 'a1')]),
+    );
+    await tester.pumpWidget(harness.app(initialLocation: '/packages/a1'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ubah status'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<PackageStatus>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(PackageStatus.outForDelivery.label).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Simpan status'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Timeline'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(PackageStatus.outForDelivery.defaultEventNote),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows the cached list with a notice when the API is down', (
@@ -70,7 +116,6 @@ void main() {
       samplePackage(id: 'c1'),
     ], savedAt: DateTime(2026, 12, 14, 9, 30));
     harness.packages.failing = true;
-    harness.couriers.failing = true;
 
     await tester.pumpWidget(harness.app());
     await tester.pumpAndSettle();
@@ -134,6 +179,6 @@ void main() {
     expect(find.text('Halaman tidak ditemukan'), findsWidgets);
     await tester.tap(find.text('Ke daftar paket'));
     await tester.pumpAndSettle();
-    expect(find.text('Pilih kurir'), findsWidgets);
+    expect(find.text('Belum ada paket'), findsOneWidget);
   });
 }

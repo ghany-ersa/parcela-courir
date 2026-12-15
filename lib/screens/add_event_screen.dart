@@ -1,18 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../models/event.dart';
 import '../models/package.dart';
-import '../services/event_service.dart';
+import '../providers/event_provider.dart';
 
 class AddEventScreen extends StatefulWidget {
   const AddEventScreen({
     super.key,
     required this.package,
-    required this.eventService,
+    required this.provider,
   });
 
   final Package package;
-  final EventService eventService;
+  final EventProvider provider;
 
   @override
   State<AddEventScreen> createState() => _AddEventScreenState();
@@ -23,8 +22,6 @@ class _AddEventScreenState extends State<AddEventScreen> {
   final _eventTextController = TextEditingController();
   final _locationController = TextEditingController();
 
-  bool _isSaving = false;
-
   @override
   void dispose() {
     _eventTextController.dispose();
@@ -33,24 +30,16 @@ class _AddEventScreenState extends State<AddEventScreen> {
   }
 
   Future<void> _save() async {
-    if (_isSaving || !_formKey.currentState!.validate()) return;
-
-    setState(() => _isSaving = true);
-
-    final now = DateTime.now().toUtc();
-    final location = _locationController.text.trim();
-
-    final event = Event(
-      id: 'event-${now.microsecondsSinceEpoch}',
-      packageId: widget.package.id,
-      status: widget.package.status,
-      note: _eventTextController.text.trim(),
-      location: location.isEmpty ? null : location,
-      timestamp: now,
-    );
+    if (widget.provider.isSaving || !_formKey.currentState!.validate()) {
+      return;
+    }
 
     try {
-      await widget.eventService.addEvent(event);
+      await widget.provider.addEvent(
+        widget.package,
+        note: _eventTextController.text,
+        location: _locationController.text,
+      );
 
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -60,13 +49,18 @@ class _AddEventScreenState extends State<AddEventScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal menyimpan timeline: $error')),
       );
-    } finally {
-      if (mounted) setState(() => _isSaving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.provider,
+      builder: (context, _) => _buildForm(widget.provider.isSaving),
+    );
+  }
+
+  Widget _buildForm(bool isSaving) {
     return Scaffold(
       appBar: AppBar(title: const Text('Tambah Timeline')),
       body: Form(
@@ -79,12 +73,12 @@ class _AddEventScreenState extends State<AddEventScreen> {
                 labelText: 'Status package',
                 border: OutlineInputBorder(),
               ),
-              child: Text(widget.package.status.value),
+              child: Text(widget.package.status.label),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _eventTextController,
-              enabled: !_isSaving,
+              enabled: !isSaving,
               decoration: const InputDecoration(
                 labelText: 'Teks event',
                 hintText: 'Contoh: Paket diterima di gudang',
@@ -105,7 +99,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _locationController,
-              enabled: !_isSaving,
+              enabled: !isSaving,
               decoration: const InputDecoration(
                 labelText: 'Lokasi (opsional)',
                 hintText: 'Contoh: Gudang Jakarta Selatan',
@@ -115,8 +109,8 @@ class _AddEventScreenState extends State<AddEventScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _isSaving ? null : _save,
-              icon: _isSaving
+              onPressed: isSaving ? null : _save,
+              icon: isSaving
                   ? const SizedBox(
                       width: 18,
                       height: 18,
@@ -124,7 +118,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
                     )
                   : const Icon(Icons.save_outlined),
               label: Text(
-                _isSaving ? 'Menyimpan...' : 'Simpan timeline',
+                isSaving ? 'Menyimpan...' : 'Simpan timeline',
               ),
             ),
           ],

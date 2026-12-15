@@ -6,6 +6,7 @@ import 'helpers/fakes.dart';
 
 void main() {
   late FakePackageService service;
+  late FakeEventService events;
   late FakePackageRepository repository;
   late PackageProvider provider;
 
@@ -16,8 +17,13 @@ void main() {
         samplePackage(id: 'b1', courierId: 'courier-2'),
       ],
     );
+    events = FakeEventService();
     repository = FakePackageRepository();
-    provider = PackageProvider(service: service, repository: repository);
+    provider = PackageProvider(
+      service: service,
+      events: events,
+      repository: repository,
+    );
   });
 
   /// Waits until the load started by [PackageProvider.selectCourier] ends.
@@ -73,18 +79,70 @@ void main() {
     expect(provider.packages.map((p) => p.id), ['b1']);
   });
 
-  test('updateStatus replaces the package in the list and the cache', () async {
-    provider.selectCourier('courier-1');
-    await settle();
+  group('updateStatus', () {
+    setUp(() async {
+      provider.selectCourier('courier-1');
+      await settle();
+    });
 
-    final saved = await provider.updateStatus('a1', PackageStatus.delivered);
+    test('updates the list and the cache, and adds a timeline event', () async {
+      final saved = await provider.updateStatus(
+        'a1',
+        PackageStatus.outForDelivery,
+        note: '  Menuju lokasi  ',
+      );
 
-    expect(saved.status, PackageStatus.delivered);
-    expect(provider.packageById('a1')!.status, PackageStatus.delivered);
-    expect(
-      repository.saved['courier-1']!.packages.single.status,
-      PackageStatus.delivered,
-    );
-    expect(provider.isSaving, isFalse);
+      expect(saved.status, PackageStatus.outForDelivery);
+      expect(provider.packageById('a1')!.status, PackageStatus.outForDelivery);
+      expect(
+        repository.saved['courier-1']!.packages.single.status,
+        PackageStatus.outForDelivery,
+      );
+      final event = events.events.single;
+      expect(event.packageId, 'a1');
+      expect(event.status, PackageStatus.outForDelivery);
+      expect(event.note, 'Menuju lokasi');
+      expect(provider.isSaving, isFalse);
+    });
+
+    test('uses the default text when there is no note', () async {
+      await provider.updateStatus('a1', PackageStatus.outForDelivery);
+
+      expect(
+        events.events.single.note,
+        PackageStatus.outForDelivery.defaultEventNote,
+      );
+    });
+
+    test('rejects a status that is not next', () async {
+      // a1 is picked_up: it cannot jump to delivered.
+      await expectLater(
+        provider.updateStatus('a1', PackageStatus.delivered),
+        throwsStateError,
+      );
+      expect(service.packages.first.status, PackageStatus.pickedUp);
+      expect(events.events, isEmpty);
+    });
+
+    test('adds no event when the status change fails', () async {
+      service.failing = true;
+
+      await expectLater(
+        provider.updateStatus('a1', PackageStatus.outForDelivery),
+        throwsA(anything),
+      );
+      expect(provider.packageById('a1')!.status, PackageStatus.pickedUp);
+      expect(events.events, isEmpty);
+    });
+
+    test('keeps the new status when only the timeline call fails', () async {
+      events.failing = true;
+
+      await expectLater(
+        provider.updateStatus('a1', PackageStatus.outForDelivery),
+        throwsA(anything),
+      );
+      expect(provider.packageById('a1')!.status, PackageStatus.outForDelivery);
+    });
   });
 }

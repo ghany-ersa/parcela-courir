@@ -43,13 +43,8 @@ class HomeShell extends StatelessWidget {
 
   Widget _content(CourierProvider couriers, PackageProvider packages) {
     if (couriers.selectedId == null) {
-      if (couriers.couriers.isEmpty && couriers.isLoading) {
-        return const _Framed(LoadingView(label: 'Memuat daftar kurir…'));
-      }
-      if (couriers.couriers.isEmpty && couriers.error != null) {
-        return _Framed(
-          MessageView.error(message: couriers.error!, onAction: couriers.load),
-        );
+      if (couriers.isLoading) {
+        return const _Framed(LoadingView(label: 'Memuat kurir…'));
       }
       return const _Framed(
         MessageView(
@@ -110,8 +105,8 @@ class _CourierBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selectedId = couriers.selectedId;
-    final selectedIsListed = couriers.couriers.any((c) => c.id == selectedId);
-    final busy = couriers.isLoading || packages.isLoading;
+    final selectedIsListed = couriers.couriers.contains(selectedId);
+    final busy = packages.isLoading;
 
     return Material(
       elevation: 8,
@@ -131,11 +126,11 @@ class _CourierBar extends StatelessWidget {
                     value: selectedIsListed ? selectedId : null,
                     hint: Text(selectedId ?? 'Pilih kurir'),
                     items: [
-                      for (final courier in couriers.couriers)
+                      for (final id in couriers.couriers)
                         DropdownMenuItem(
-                          value: courier.id,
+                          value: id,
                           child: Text(
-                            '${courier.name} · ${courier.id}',
+                            'Kurir $id',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -148,12 +143,7 @@ class _CourierBar extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Muat ulang',
-                onPressed: busy
-                    ? null
-                    : () {
-                        couriers.load();
-                        packages.load();
-                      },
+                onPressed: busy ? null : packages.load,
                 icon: busy
                     ? const SizedBox.square(
                         dimension: 20,

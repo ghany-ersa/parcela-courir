@@ -5,12 +5,12 @@ import 'package:provider/provider.dart';
 
 import 'config.dart';
 import 'providers/courier_provider.dart';
+import 'providers/event_provider.dart';
 import 'providers/package_provider.dart';
 import 'repositories/courier_repository.dart';
 import 'repositories/package_repository.dart';
 import 'router/app_router.dart';
 import 'services/api_client.dart';
-import 'services/courier_service.dart';
 import 'services/event_service.dart';
 import 'services/package_service.dart';
 
@@ -25,7 +25,6 @@ Future<void> main() async {
     MainApp(
       packageService: PackageService(api),
       eventService: EventService(api),
-      courierService: CourierService(api),
       packageRepository: PackageRepository(packageBox),
       courierRepository: CourierRepository(courierBox),
     ),
@@ -39,15 +38,15 @@ class MainApp extends StatefulWidget {
     super.key,
     required this.packageService,
     required this.eventService,
-    required this.courierService,
     required this.packageRepository,
     required this.courierRepository,
+    this.courierIds = AppConfig.courierIds,
     this.initialLocation = AppRouter.home,
   });
 
   final PackageService packageService;
   final EventService eventService;
-  final CourierService courierService;
+  final List<String> courierIds;
   final PackageRepository packageRepository;
   final CourierRepository courierRepository;
   final String initialLocation;
@@ -58,6 +57,7 @@ class MainApp extends StatefulWidget {
 
 class _MainAppState extends State<MainApp> {
   late final CourierProvider _couriers;
+  late final EventProvider _events;
   late final PackageProvider _packages;
   late final GoRouter _router;
 
@@ -65,11 +65,13 @@ class _MainAppState extends State<MainApp> {
   void initState() {
     super.initState();
     _couriers = CourierProvider(
-      service: widget.courierService,
+      courierIds: widget.courierIds,
       repository: widget.courierRepository,
     );
+    _events = EventProvider(service: widget.eventService);
     _packages = PackageProvider(
       service: widget.packageService,
+      events: widget.eventService,
       repository: widget.packageRepository,
     );
     // The package list always follows the courier picked in the dropdown.
@@ -84,6 +86,7 @@ class _MainAppState extends State<MainApp> {
   void dispose() {
     _couriers.removeListener(_followCourier);
     _couriers.dispose();
+    _events.dispose();
     _packages.dispose();
     _router.dispose();
     super.dispose();
@@ -96,6 +99,7 @@ class _MainAppState extends State<MainApp> {
         Provider<PackageService>.value(value: widget.packageService),
         Provider<EventService>.value(value: widget.eventService),
         ChangeNotifierProvider<CourierProvider>.value(value: _couriers),
+        ChangeNotifierProvider<EventProvider>.value(value: _events),
         ChangeNotifierProvider<PackageProvider>.value(value: _packages),
       ],
       child: MaterialApp.router(

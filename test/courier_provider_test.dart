@@ -1,60 +1,57 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:parcela_courir/models/courier.dart';
 import 'package:parcela_courir/providers/courier_provider.dart';
 
 import 'helpers/fakes.dart';
 
 void main() {
-  test('restores the courier picked before a restart', () async {
+  test('picks the first courier on first launch and saves it', () async {
+    final repository = FakeCourierRepository();
     final provider = CourierProvider(
-      service: FakeCourierService(),
-      repository: FakeCourierRepository(selectedId: 'courier-2'),
+      courierIds: const ['c1', 'c2'],
+      repository: repository,
     );
 
     await provider.load();
 
-    expect(provider.couriers.map((c) => c.id), ['courier-1', 'courier-2']);
-    expect(provider.selectedId, 'courier-2');
+    expect(provider.selectedId, 'c1');
+    expect(repository.selectedId, 'c1');
+  });
+
+  test('restores the courier picked before a restart', () async {
+    final provider = CourierProvider(
+      courierIds: const ['c1', 'c2'],
+      repository: FakeCourierRepository(selectedId: 'c2'),
+    );
+
+    await provider.load();
+
+    expect(provider.selectedId, 'c2');
+  });
+
+  test('falls back to the first courier when the saved one is gone', () async {
+    final repository = FakeCourierRepository(selectedId: 'old');
+    final provider = CourierProvider(
+      courierIds: const ['c1'],
+      repository: repository,
+    );
+
+    await provider.load();
+
+    expect(provider.selectedId, 'c1');
+    expect(repository.selectedId, 'c1');
   });
 
   test('remembers a new pick', () async {
     final repository = FakeCourierRepository();
     final provider = CourierProvider(
-      service: FakeCourierService(),
+      courierIds: const ['c1', 'c2'],
       repository: repository,
     );
     await provider.load();
 
-    await provider.select('courier-1');
+    await provider.select('c2');
 
-    expect(provider.selectedId, 'courier-1');
-    expect(repository.selectedId, 'courier-1');
-  });
-
-  test('drops a saved pick the server no longer has', () async {
-    final repository = FakeCourierRepository(selectedId: 'gone');
-    final provider = CourierProvider(
-      service: FakeCourierService(),
-      repository: repository,
-    );
-
-    await provider.load();
-
-    expect(provider.selectedId, isNull);
-    expect(repository.selectedId, isNull);
-  });
-
-  test('keeps the saved list when the API fails', () async {
-    final repository = FakeCourierRepository()
-      ..couriers = const [Courier(id: 'courier-9', name: 'Saved')];
-    final provider = CourierProvider(
-      service: FakeCourierService()..failing = true,
-      repository: repository,
-    );
-
-    await provider.load();
-
-    expect(provider.couriers.single.id, 'courier-9');
-    expect(provider.error, isNotNull);
+    expect(provider.selectedId, 'c2');
+    expect(repository.selectedId, 'c2');
   });
 }

@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../providers/event_provider.dart';
 import '../providers/package_provider.dart';
 import '../screens/add_event_screen.dart';
 import '../screens/home_shell.dart';
@@ -8,6 +9,7 @@ import '../screens/not_found_screen.dart';
 import '../screens/package_detail_shell.dart';
 import '../screens/package_timeline_screen.dart';
 import '../screens/update_status_screen.dart';
+import '../screens/widgets/package_gate.dart';
 import '../services/event_service.dart';
 
 abstract final class AppRouter {
@@ -52,22 +54,14 @@ abstract final class AppRouter {
                   routes: [
                     GoRoute(
                       path: 'new',
-                      builder: (context, state) {
-                        final id = state.pathParameters['id']!;
-                        final package =
-                            context.read<PackageProvider>().packageById(id);
-
-                        if (package == null) {
-                          return NotFoundScreen(
-                            location: state.uri.toString(),
-                          );
-                        }
-
-                        return AddEventScreen(
+                      builder: (context, state) => PackageGate(
+                        packageId: state.pathParameters['id']!,
+                        title: 'Tambah Timeline',
+                        builder: (package) => AddEventScreen(
                           package: package,
-                          eventService: context.read<EventService>(),
-                        );
-                      },
+                          provider: context.read<EventProvider>(),
+                        ),
+                      ),
                     ),
                   ],
                 ),

@@ -1,17 +1,24 @@
 import 'package:flutter/foundation.dart';
 
+import '../models/event.dart';
 import '../models/package.dart';
 import '../models/package_status.dart';
 import '../repositories/package_repository.dart';
 import '../services/api_client.dart';
+import '../services/event_service.dart';
 import '../services/package_service.dart';
 
 /// Holds the packages of the selected courier. Widgets read it and never call
 /// services or repositories.
 class PackageProvider extends ChangeNotifier {
-  PackageProvider({required this._service, required this._repository});
+  PackageProvider({
+    required this._service,
+    required this._events,
+    required this._repository,
+  });
 
   final PackageService _service;
+  final EventService _events;
   final PackageRepository _repository;
 
   String? _courierId;
@@ -95,11 +102,17 @@ class PackageProvider extends ChangeNotifier {
     }
   }
 
-  // TODO(status-rules): reject a status that is not in
-  // current.status.nextStatuses, take an optional note, and after the PATCH
-  // add a timeline event with POST /events (new status, the note or a default
-  // text such as "Paket diambil kurir"). See "To do" in README.md.
-  Future<Package> updateStatus(String id, PackageStatus status) async {
+  /// Changes the status with PATCH /packages/:id, then records it on the
+  /// timeline with POST /events, using [note] or the status's default text.
+  ///
+  /// Only the next statuses of the current one are allowed. Throws if either
+  /// call fails; when only the timeline call fails, [packages] already shows
+  /// the new status.
+  Future<Package> updateStatus(
+    String id,
+    PackageStatus status, {
+    String? note,
+  }) async {
     if (_isLoading || _isSaving) {
       throw StateError('Permintaan lain sedang diproses.');
     }
@@ -109,6 +122,11 @@ class PackageProvider extends ChangeNotifier {
       throw StateError('Paket tidak ditemukan.');
     }
     if (current.status == status) return current;
+    if (!current.status.nextStatuses.contains(status)) {
+      throw StateError(
+        'Status ${current.status.label} tidak bisa diubah ke ${status.label}.',
+      );
+    }
 
     _isSaving = true;
     notifyListeners();
@@ -125,6 +143,18 @@ class PackageProvider extends ChangeNotifier {
       ]);
       // The server has saved the status even if the local cache write fails.
       await _saveCache();
+
+      final text = note?.trim();
+      final now = DateTime.now().toUtc();
+      await _events.addEvent(
+        Event(
+          id: 'evt-${now.microsecondsSinceEpoch}',
+          packageId: id,
+          status: status,
+          note: text == null || text.isEmpty ? status.defaultEventNote : text,
+          timestamp: now,
+        ),
+      );
       return saved;
     } finally {
       _isSaving = false;
