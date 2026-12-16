@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,83 +11,6 @@ const _primary = Color(0xFF087E65);
 const _background = Color(0xFFF5F8F7);
 const _muted = Color(0xFF65777D);
 const _border = Color(0xFFDFE7E3);
-
-// Temporary entry point for UI testing.
-void main() {
-  final now = DateTime.now();
-
-  final packages = <Package>[
-    Package(
-      id: 'pkg-001',
-      trackingNo: 'PCL-24001',
-      recipientName: 'Aditya Pratama',
-      address: 'Jl. Soekarno Hatta, Malang',
-      courierId: 'courier-001',
-      status: PackageStatus.outForDelivery,
-      estimatedDelivery: now.add(
-        const Duration(hours: 3),
-      ),
-    ),
-    Package(
-      id: 'pkg-002',
-      trackingNo: 'PCL-24002',
-      recipientName: 'Nabila Putri',
-      address: 'Jl. Veteran, Malang',
-      courierId: 'courier-001',
-      status: PackageStatus.pickedUp,
-      estimatedDelivery: now.add(
-        const Duration(hours: 5),
-      ),
-    ),
-    Package(
-      id: 'pkg-003',
-      trackingNo: 'PCL-24003',
-      recipientName: 'Rizky Saputra',
-      address: 'Jl. Ijen, Malang',
-      courierId: 'courier-001',
-      status: PackageStatus.delivered,
-      estimatedDelivery: now,
-    ),
-    Package(
-      id: 'pkg-004',
-      trackingNo: 'PCL-24004',
-      recipientName: 'Dewi Maharani',
-      address: 'Jl. Bandung, Malang',
-      courierId: 'courier-001',
-      status: PackageStatus.created,
-      estimatedDelivery: now.add(
-        const Duration(days: 1),
-      ),
-    ),
-    Package(
-      id: 'pkg-005',
-      trackingNo: 'PCL-24005',
-      recipientName: 'Fajar Ramadhan',
-      address: 'Jl. Sigura-gura, Malang',
-      courierId: 'courier-001',
-      status: PackageStatus.failed,
-      estimatedDelivery: now.subtract(
-        const Duration(hours: 2),
-      ),
-    ),
-  ];
-
-  runApp(
-    MaterialApp(
-      title: 'Parcela Courir',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: _primary,
-        scaffoldBackgroundColor: _background,
-      ),
-      home: PackageListScreen(
-        packages: packages,
-        isDemo: true,
-      ),
-    ),
-  );
-}
 
 // Status presentation.
 String _statusLabel(PackageStatus status) {
@@ -127,9 +49,18 @@ String _formatDate(DateTime? date) {
   final local = date.toLocal();
 
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr',
-    'May', 'Jun', 'Jul', 'Aug',
-    'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   final hour = local.hour.toString().padLeft(2, '0');
@@ -139,7 +70,6 @@ String _formatDate(DateTime? date) {
       '${local.year} • $hour:$minute';
 }
 
-// Main package list screen.
 class PackageListScreen extends StatefulWidget {
   const PackageListScreen({
     super.key,
@@ -151,16 +81,31 @@ class PackageListScreen extends StatefulWidget {
   final bool isDemo;
 
   @override
-  State<PackageListScreen> createState() =>
-      _PackageListScreenState();
+  State<PackageListScreen> createState() => _PackageListScreenState();
 }
 
-class _PackageListScreenState
-    extends State<PackageListScreen> {
+class _PackageListScreenState extends State<PackageListScreen> {
   final _searchController = TextEditingController();
 
   String _search = '';
   PackageStatus? _selectedStatus;
+
+  @override
+  void didUpdateWidget(covariant PackageListScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final previous = oldWidget.packages;
+    final current = widget.packages;
+
+    // Reset search and filters when the courier changes.
+    if (previous.isNotEmpty &&
+        current.isNotEmpty &&
+        previous.first.courierId != current.first.courierId) {
+      _searchController.clear();
+      _search = '';
+      _selectedStatus = null;
+    }
+  }
 
   @override
   void dispose() {
@@ -171,19 +116,14 @@ class _PackageListScreenState
   int get _total => widget.packages.length;
 
   int _countStatus(PackageStatus status) {
-    return widget.packages
-        .where((package) => package.status == status)
-        .length;
+    return widget.packages.where((package) => package.status == status).length;
   }
 
-  int get _delivered =>
-      _countStatus(PackageStatus.delivered);
+  int get _delivered => _countStatus(PackageStatus.delivered);
 
-  int get _onDelivery =>
-      _countStatus(PackageStatus.outForDelivery);
+  int get _onDelivery => _countStatus(PackageStatus.outForDelivery);
 
-  double get _completion =>
-      _total == 0 ? 0.0 : _delivered / _total;
+  double get _completion => _total == 0 ? 0.0 : _delivered / _total;
 
   // Search and status filtering.
   List<Package> get _filteredPackages {
@@ -196,14 +136,13 @@ class _PackageListScreenState
           package.address.toLowerCase().contains(query);
 
       final matchesStatus =
-          _selectedStatus == null ||
-          package.status == _selectedStatus;
+          _selectedStatus == null || package.status == _selectedStatus;
 
       return matchesSearch && matchesStatus;
     }).toList();
   }
 
-  // Open the existing package detail screen.
+  // Open package detail using the existing application router.
   void _openPackage(Package package) {
     context.push(AppRouter.packageDetail(package.id));
   }
@@ -227,19 +166,14 @@ class _PackageListScreenState
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 960,
-            ),
+            constraints: const BoxConstraints(maxWidth: 960),
             child: CustomScrollView(
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    20, 16, 20, 16,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                   sliver: SliverToBoxAdapter(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildWelcome(),
 
@@ -269,6 +203,7 @@ class _PackageListScreenState
                                 ),
                               ),
                             ),
+
                             Text(
                               '${packages.length} packages',
                               style: const TextStyle(
@@ -284,10 +219,7 @@ class _PackageListScreenState
                         Text(
                           'Showing ${packages.length} '
                           'of $_total packages',
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 12,
-                          ),
+                          style: const TextStyle(color: _muted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -295,23 +227,15 @@ class _PackageListScreenState
                 ),
 
                 if (packages.isEmpty)
-                  SliverToBoxAdapter(
-                    child: _buildEmptyState(),
-                  )
+                  SliverToBoxAdapter(child: _buildEmptyState())
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) => Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: 14,
-                          ),
-                          child: _buildPackageCard(
-                            packages[index],
-                          ),
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: _buildPackageCard(packages[index]),
                         ),
                         childCount: packages.length,
                       ),
@@ -350,6 +274,7 @@ class _PackageListScreenState
       scrolledUnderElevation: 0,
       foregroundColor: _navy,
       toolbarHeight: 76,
+
       title: Row(
         children: [
           Container(
@@ -367,24 +292,26 @@ class _PackageListScreenState
 
           const SizedBox(width: 11),
 
-          const Text(
-            'parcela.',
-            style: TextStyle(
-              color: _navy,
-              fontSize: 26,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -1.2,
+          const Flexible(
+            child: Text(
+              'parcela.',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -1.2,
+              ),
             ),
           ),
         ],
       ),
+
       actions: [
         Container(
           margin: const EdgeInsets.only(right: 20),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 9,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           decoration: BoxDecoration(
             color: _primary.withAlpha(18),
             borderRadius: BorderRadius.circular(30),
@@ -434,20 +361,14 @@ class _PackageListScreenState
 
         const Text(
           'Manage your deliveries in one place.',
-          style: TextStyle(
-            color: _muted,
-            fontSize: 14,
-          ),
+          style: TextStyle(color: _muted, fontSize: 14),
         ),
 
         if (widget.isDemo) ...[
           const SizedBox(height: 14),
 
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 7,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: _primary.withAlpha(15),
               borderRadius: BorderRadius.circular(8),
@@ -472,10 +393,7 @@ class _PackageListScreenState
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            _navy,
-            Color(0xFF24594F),
-          ],
+          colors: [_navy, Color(0xFF24594F)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -488,6 +406,7 @@ class _PackageListScreenState
           ),
         ],
       ),
+
       child: Stack(
         children: [
           Positioned(
@@ -506,8 +425,7 @@ class _PackageListScreenState
           Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Row(
                   children: [
@@ -521,38 +439,21 @@ class _PackageListScreenState
                         ),
                       ),
                     ),
-                    Icon(
-                      Icons.insights,
-                      color: Colors.white70,
-                      size: 26,
-                    ),
+
+                    Icon(Icons.insights, color: Colors.white70, size: 26),
                   ],
                 ),
 
                 const SizedBox(height: 28),
 
                 Row(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: _buildMetric(
-                        'Total packages',
-                        _total,
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildMetric(
-                        'On delivery',
-                        _onDelivery,
-                      ),
-                    ),
-                    Expanded(
-                      child: _buildMetric(
-                        'Delivered',
-                        _delivered,
-                      ),
-                    ),
+                    Expanded(child: _buildMetric('Total packages', _total)),
+
+                    Expanded(child: _buildMetric('On delivery', _onDelivery)),
+
+                    Expanded(child: _buildMetric('Delivered', _delivered)),
                   ],
                 ),
 
@@ -567,12 +468,10 @@ class _PackageListScreenState
                     const Expanded(
                       child: Text(
                         'Delivery completion',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
                       ),
                     ),
+
                     Text(
                       '${(_completion * 100).round()}%',
                       style: const TextStyle(
@@ -587,14 +486,12 @@ class _PackageListScreenState
                 const SizedBox(height: 12),
 
                 ClipRRect(
-                  borderRadius:
-                      BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(20),
                   child: LinearProgressIndicator(
                     value: _completion,
                     minHeight: 7,
                     backgroundColor: Colors.white24,
-                    valueColor:
-                        const AlwaysStoppedAnimation<Color>(
+                    valueColor: const AlwaysStoppedAnimation<Color>(
                       Color(0xFF77D9AF),
                     ),
                   ),
@@ -604,10 +501,7 @@ class _PackageListScreenState
 
                 Text(
                   '$_delivered of $_total packages delivered',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
                 ),
               ],
             ),
@@ -619,8 +513,7 @@ class _PackageListScreenState
 
   Widget _buildMetric(String label, int value) {
     return Column(
-      crossAxisAlignment:
-          CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           value.toString().padLeft(2, '0'),
@@ -648,20 +541,23 @@ class _PackageListScreenState
   // Package search field.
   Widget _buildSearch() {
     return TextField(
+      key: const ValueKey('package-search'),
+
       controller: _searchController,
+
       onChanged: (value) {
-        setState(() => _search = value);
+        setState(() {
+          _search = value;
+        });
       },
+
       decoration: InputDecoration(
-        hintText: 'Search tracking number or recipient...',
-        hintStyle: const TextStyle(
-          color: _muted,
-          fontSize: 13,
-        ),
-        prefixIcon: const Icon(
-          Icons.search,
-          color: _muted,
-        ),
+        hintText: 'Search tracking, recipient or address...',
+
+        hintStyle: const TextStyle(color: _muted, fontSize: 13),
+
+        prefixIcon: const Icon(Icons.search, color: _muted),
+
         suffixIcon: _search.isNotEmpty
             ? IconButton(
                 tooltip: 'Clear search',
@@ -675,27 +571,25 @@ class _PackageListScreenState
                 icon: const Icon(Icons.close),
               )
             : null,
+
         filled: true,
         fillColor: Colors.white,
+
         contentPadding: const EdgeInsets.all(18),
+
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(
-            color: _border,
-          ),
+          borderSide: const BorderSide(color: _border),
         ),
+
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(
-            color: _border,
-          ),
+          borderSide: const BorderSide(color: _border),
         ),
+
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(
-            color: _primary,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: _primary, width: 1.5),
         ),
       ),
     );
@@ -710,42 +604,38 @@ class _PackageListScreenState
         _buildFilterChip('All', null),
 
         ...PackageStatus.values.map(
-          (status) => _buildFilterChip(
-            _statusLabel(status),
-            status,
-          ),
+          (status) => _buildFilterChip(_statusLabel(status), status),
         ),
       ],
     );
   }
 
-  Widget _buildFilterChip(
-    String label,
-    PackageStatus? status,
-  ) {
+  Widget _buildFilterChip(String label, PackageStatus? status) {
     final selected = _selectedStatus == status;
 
-    final count = status == null
-        ? _total
-        : _countStatus(status);
+    final count = status == null ? _total : _countStatus(status);
 
     return ChoiceChip(
+      key: ValueKey('package-filter-${status?.value ?? 'all'}'),
+
       label: Text('$label ($count)'),
+
       selected: selected,
       showCheckmark: false,
+
       selectedColor: _primary,
       backgroundColor: Colors.white,
-      side: BorderSide(
-        color: selected ? _primary : _border,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(30),
-      ),
+
+      side: BorderSide(color: selected ? _primary : _border),
+
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+
       labelStyle: TextStyle(
         color: selected ? Colors.white : _muted,
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
+
       onSelected: (_) {
         setState(() {
           _selectedStatus = status;
@@ -761,31 +651,37 @@ class _PackageListScreenState
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
+
       child: InkWell(
+        key: ValueKey('package-card-${package.id}'),
+
         borderRadius: BorderRadius.circular(20),
+
         onTap: () => _openPackage(package),
+
         child: Container(
           padding: const EdgeInsets.all(18),
+
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: _border),
           ),
+
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     width: 54,
                     height: 54,
+
                     decoration: BoxDecoration(
                       color: color.withAlpha(18),
-                      borderRadius:
-                          BorderRadius.circular(15),
+                      borderRadius: BorderRadius.circular(15),
                     ),
+
                     child: Icon(
                       _statusIcon(package.status),
                       color: color,
@@ -797,8 +693,7 @@ class _PackageListScreenState
 
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
                           'TRACKING NUMBER',
@@ -835,21 +730,21 @@ class _PackageListScreenState
                         const SizedBox(height: 6),
 
                         Row(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(
                               Icons.location_on_outlined,
                               size: 15,
                               color: _muted,
                             ),
+
                             const SizedBox(width: 5),
+
                             Expanded(
                               child: Text(
                                 package.address,
                                 maxLines: 2,
-                                overflow:
-                                    TextOverflow.ellipsis,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: _muted,
                                   fontSize: 12,
@@ -863,11 +758,7 @@ class _PackageListScreenState
                     ),
                   ),
 
-                  const Icon(
-                    Icons.chevron_right,
-                    color: _muted,
-                    size: 22,
-                  ),
+                  const Icon(Icons.chevron_right, color: _muted, size: 22),
                 ],
               ),
 
@@ -880,8 +771,7 @@ class _PackageListScreenState
               Wrap(
                 spacing: 18,
                 runSpacing: 12,
-                crossAxisAlignment:
-                    WrapCrossAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _buildStatusBadge(package.status),
 
@@ -896,13 +786,10 @@ class _PackageListScreenState
 
                       const SizedBox(width: 6),
 
-                      Text(
-                        'ETA: ${_formatDate(
-                          package.estimatedDelivery,
-                        )}',
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 11,
+                      Flexible(
+                        child: Text(
+                          'ETA: ${_formatDate(package.estimatedDelivery)}',
+                          style: const TextStyle(color: _muted, fontSize: 11),
                         ),
                       ),
                     ],
@@ -921,31 +808,28 @@ class _PackageListScreenState
     final color = _statusColor(status);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+
       decoration: BoxDecoration(
         color: color.withAlpha(18),
         borderRadius: BorderRadius.circular(30),
       ),
+
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            _statusIcon(status),
-            color: color,
-            size: 15,
-          ),
+          Icon(_statusIcon(status), color: color, size: 15),
 
           const SizedBox(width: 6),
 
-          Text(
-            _statusLabel(status),
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              _statusLabel(status),
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -953,23 +837,22 @@ class _PackageListScreenState
     );
   }
 
-  // Empty result.
+  // Empty search or filter result.
   Widget _buildEmptyState() {
     return Padding(
       padding: const EdgeInsets.all(40),
+
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.all(24),
+
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: _primary.withAlpha(15),
             ),
-            child: const Icon(
-              Icons.search_off,
-              color: _primary,
-              size: 44,
-            ),
+
+            child: const Icon(Icons.search_off, color: _primary, size: 44),
           ),
 
           const SizedBox(height: 20),
@@ -988,26 +871,27 @@ class _PackageListScreenState
           const Text(
             'Try another search or select a different status.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: _muted,
-              fontSize: 13,
-              height: 1.5,
-            ),
+            style: TextStyle(color: _muted, fontSize: 13, height: 1.5),
           ),
 
           const SizedBox(height: 22),
 
           OutlinedButton.icon(
+            key: const ValueKey('package-clear-filters'),
+
             onPressed: _clearFilters,
+
             icon: const Icon(Icons.refresh),
+
             label: const Text('Clear filters'),
+
             style: OutlinedButton.styleFrom(
               foregroundColor: _primary,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 22,
-                vertical: 15,
-              ),
+
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
+
               side: const BorderSide(color: _border),
+
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
